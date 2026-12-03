@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>本地题库</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.6 "Microsoft YaHei", "PingFang SC", sans-serif;
+      color: #20312d;
+      background: #f3f6f1;
+      --accent: #205f4c;
+      --line: #ccd9d0;
+      --muted: #51655b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 52rem); margin: 3rem auto; }
+    header, article, footer { padding: 1.5rem 1.75rem; }
+    header, article, footer, dialog {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+    }
+    article, footer { margin-top: 1rem; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 1.85rem; }
+    h2 { font-size: 1.25rem; }
+    h2, .preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .toolbar, .actions, .navigation, .modes { display: flex; flex-wrap: wrap; gap: .65rem; }
+    .toolbar { align-items: end; margin-top: 1rem; }
+    .subject-heading { display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: .6rem; }
+    .chapter-list { display: grid; gap: .5rem; list-style: none; margin: .9rem 0 0; padding: 0; }
+    .chapter-link { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between;
+      width: 100%; text-align: left; }
+    .chapter-meta { font-size: .875rem; }
+    .modes { margin-top: 1rem; padding-bottom: .85rem; border-bottom: 1px solid var(--line); }
+    .modes button[aria-pressed="true"] {
+      background: #e6f2ea; border-color: var(--accent); color: #205643; font-weight: 700;
+    }
+    .filter { flex: 1 1 10rem; min-width: 0; }
+    .filter > span, dialog label { display: block; margin-bottom: .2rem; }
+    select, textarea, button {
+      font: inherit;
+      color: inherit;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+    }
+    select, textarea { width: 100%; background: #fff; padding: .5rem .65rem; }
+    textarea { resize: vertical; display: block; }
+    button { padding: .5rem .85rem; background: #fff; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #edf5ef; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover:not(:disabled) { background: #174a3b; }
+    button:disabled, select:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 2px solid #268365; outline-offset: 3px; }
+    .muted { color: var(--muted); }
+    #loadStatus, #storageStatus, #importStatus, #progressMessage { margin-top: .55rem; }
+    #storageStatus, #importStatus, #answerMessage { color: #9c3b2b; }
+    #progressMessage[data-error="true"], .danger { color: #9c3b2b; }
+    .reset-consent { display: flex; align-items: baseline; gap: .5rem; margin-top: 1rem; }
+    [role="status"]:empty, [role="alert"]:empty { margin: 0 !important; }
+    .question-meta { display: flex; align-items: flex-start; justify-content: space-between;
+      gap: .5rem; margin-bottom: .65rem; }
+    .type, .question-status { padding: .12rem .6rem; border-radius: 1rem; font-size: .875rem; }
+    .type, .question-status[data-status="correct"] { background: #e6f2ea; color: #205643; }
+    .question-status { background: #edf1ee; color: var(--muted); text-align: right; }
+    .question-status[data-status="wrong"] { background: #faebe5; color: #8b392a; }
+    fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+    .answer-area, .actions, .feedback { margin-top: 1rem; }
+    .option { display: flex; align-items: flex-start; gap: .65rem; padding: .55rem .7rem;
+      margin-bottom: .5rem; border: 1px solid var(--line); border-radius: .55rem; }
+    .option input { margin: .34rem 0 0; accent-color: var(--accent); }
+    .feedback { padding: .85rem 1rem; border-radius: .55rem; background: #f0f5f1; }
+    .feedback p + p { margin-top: .35rem; }
+    #verdict { font-weight: 700; }
+    #verdict[data-result="correct"] { color: #205f4c; }
+    #verdict[data-result="wrong"] { color: #9c3b2b; }
+    .navigation { align-items: center; justify-content: space-between; margin-top: 1.25rem;
+      border-top: 1px solid var(--line); padding-top: 1rem; }
+    dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .65rem 0 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-size: 1.45rem; font-weight: 700; }
+    .overview { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; margin-top: .65rem; border-collapse: collapse; text-align: left; }
+    th, td { padding: .5rem .55rem; border-bottom: 1px solid var(--line); }
+    thead th { color: var(--muted); }
+    table .number { text-align: right; white-space: nowrap; }
+    .chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: .35rem; margin-top: .8rem; text-align: center; font-size: .875rem; }
+    .chart-track { height: 7rem; display: flex; align-items: end; justify-content: center;
+      border-bottom: 1px solid var(--line); }
+    .chart-bar { width: min(65%, 2.3rem); background: var(--accent); border-radius: .25rem .25rem 0 0; }
+    .chart-note { margin-top: .7rem; font-size: .875rem; }
+    dialog { width: min(100% - 2rem, 34rem); padding: 1.4rem; color: inherit; }
+    dialog::backdrop { background: #14282080; }
+    dialog .file, dialog .paste { margin-top: 1rem; }
+    input[type="file"] { max-width: 100%; font: inherit; }
+    [hidden] { display: none !important; }
+    @media (max-width: 35rem) {
+      main { margin: 1rem auto; }
+      header, article, footer { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>本地题库</h1>
+      <nav id="modeBar" class="modes" aria-label="练习模式" hidden>
+        <button type="button" data-mode="practice" aria-pressed="true">练习模式</button>
+        <button type="button" data-mode="wrong" aria-pressed="false">错题练习</button>
+        <button type="button" data-mode="correct" aria-pressed="false">对题练习</button>
+      </nav>
+      <div class="toolbar">
+        <button id="backToChapters" type="button" hidden>返回板块</button>
+        <label id="subjectFilter" class="filter" hidden><span>科目</span><select id="subject"></select></label>
+        <label id="chapterFilter" class="filter" hidden><span>章节</span><select id="chapter"></select></label>
+        <button id="openStats" type="button" disabled>学习统计</button>
+        <button id="closeStats" type="button" hidden>返回</button>
+        <button id="openImport" type="button">导入题库</button>
+        <button id="exportProgress" type="button">导出进度</button>
+        <button id="openProgressFile" type="button">导入进度</button>
+        <input id="progressFile" type="file" accept=".json,application/json" aria-label="选择进度备份文件" hidden>
+      </div>
+      <p id="loadStatus" class="muted" role="status"></p>
+      <p id="storageStatus" role="alert"></p>
+      <p id="progressMessage" role="status"></p>
+    </header>
+
+    <div id="practiceWorkspace">
+    <article id="emptyState"><p>正在读取题库…</p></article>
+
+    <section id="chapterHome" aria-label="板块选择" hidden></section>
+
+    <article id="questionCard" hidden aria-labelledby="stem">
+      <div class="question-meta">
+        <p id="questionType" class="type"></p>
+        <p id="questionStatus" class="question-status" aria-live="polite"></p>
+      </div>
+      <h2 id="stem" tabindex="-1"></h2>
+      <form id="answerForm">
+        <fieldset id="answerArea" class="answer-area" aria-labelledby="stem"></fieldset>
+        <div class="actions">
+          <button id="submitAnswer" class="primary" type="submit">提交答案</button>
+        </div>
+        <p id="answerMessage" role="alert"></p>
+      </form>
+      <div id="feedback" class="feedback" hidden>
+        <p id="verdict" role="status"></p>
+        <p id="reference" class="preserve"></p>
+        <p id="explanation" class="preserve"></p>
+        <div id="selfAssessment" class="actions" hidden>
+          <button id="selfCorrect" type="button">我答对了</button>
+          <button id="selfWrong" type="button">我答错了</button>
+        </div>
+        <p id="reviewStatus" class="muted" role="status"></p>
+        <div class="actions" id="retryActions" hidden>
+          <button id="retryQuestion" type="button">再练一次</button>
+        </div>
+      </div>
+      <nav class="navigation" aria-label="题目导航">
+        <button id="previous" type="button">上一题</button>
+        <span id="position" class="muted" aria-live="polite"></span>
+        <button id="next" type="button">下一题</button>
+      </nav>
+    </article>
+
+    <footer id="practiceStats" aria-labelledby="statsTitle" hidden>
+      <h2 id="statsTitle">当前科目进度</h2>
+      <dl>
+        <div><dt>已做</dt><dd id="done">—</dd></div>
+        <div><dt>未做</dt><dd id="remaining">—</dd></div>
+        <div><dt>正确率</dt><dd id="accuracy">—</dd></div>
+      </dl>
+      <div class="actions">
+        <button id="openReset" class="danger" type="button">重置当前科目进度</button>
+      </div>
+    </footer>
+    </div>
+
+    <section id="statisticsPage" aria-labelledby="statisticsTitle" hidden>
+      <article>
+        <h2 id="statisticsTitle" tabindex="-1">学习统计</h2>
+        <dl class="overview">
+          <div><dt>总题数</dt><dd id="totalQuestions"></dd></div>
+          <div><dt>已做题数</dt><dd id="totalDone"></dd></div>
+          <div><dt>正确率</dt><dd id="overallAccuracy"></dd></div>
+          <div><dt>错题数</dt><dd id="totalWrong"></dd></div>
+          <div><dt>对题数</dt><dd id="totalCorrect"></dd></div>
+        </dl>
+      </article>
+      <article aria-labelledby="chapterStatsTitle">
+        <h2 id="chapterStatsTitle">按章节</h2>
+        <div class="table-wrap">
+          <table aria-labelledby="chapterStatsTitle">
+            <thead><tr><th scope="col">科目</th><th scope="col">章节</th><th scope="col" class="number">题量</th><th scope="col" class="number">已做</th><th scope="col" class="number">正确率</th></tr></thead>
+            <tbody id="chapterStatsRows"></tbody>
+          </table>
+        </div>
+      </article>
+      <article aria-labelledby="typeStatsTitle">
+        <h2 id="typeStatsTitle">按题型</h2>
+        <table aria-labelledby="typeStatsTitle">
+          <thead><tr><th scope="col">题型</th><th scope="col" class="number">正确率</th></tr></thead>
+          <tbody id="typeStatsRows"></tbody>
+        </table>
+      </article>
+      <article aria-labelledby="dailyStatsTitle">
+        <h2 id="dailyStatsTitle">最近 7 天作答次数</h2>
+        <div id="dailyChart" class="chart"></div>
+        <p class="muted chart-note">含今天，重复作答按次数计。每日记录从学习统计功能启用后开始累计。</p>
+      </article>
+    </section>
+  </main>
+
+  <dialog id="importDialog" aria-labelledby="importTitle">
+    <h2 id="importTitle">导入题库</h2>
+    <form id="importForm">
+      <div class="file">
+        <label for="importFile">选择 JSON 文件</label>
+        <input id="importFile" type="file" accept=".json,application/json">
+      </div>
+      <div class="paste">
+        <label for="importText">或粘贴 JSON 文本</label>
+        <textarea id="importText" rows="6" spellcheck="false"></textarea>
+      </div>
+      <p id="importStatus" role="alert"></p>
+      <div class="actions">
+        <button id="confirmImport" class="primary" type="submit">确认导入</button>
+        <button id="cancelImport" type="button">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetDescription">
+    <h2 id="resetTitle">重置当前科目进度</h2>
+    <p id="resetDescription"></p>
+    <label class="reset-consent">
+      <input id="resetConsent" type="checkbox">
+      <span>我确认要清空该科目的本地进度</span>
+    </label>
+    <div class="actions">
+      <button id="cancelReset" type="button" autofocus>取消</button>
+      <button id="confirmReset" class="danger" type="button" disabled>确认重置</button>
+    </div>
+  </dialog>
+
+  <!-- 内嵌题库由 questions.json 生成，供双击打开或外部题库无法读取时使用。 -->
+  <script id="embeddedQuestionBank" type="application/json">[
+    {"id":"xg-0051","subject":"习概","chapter":"单选题","type":"single","stem":"(  )通过了关于《中国共产党章程（修正案）》的决议，把习近平新时代中国特色社会主义思想写入党章。","options":[{"key":"A","text":"党的十七大"},{"key":"B","text":"党的十八大"},{"key":"C","text":"党的十九大"},{"key":"D","text":"党的二十大"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0052","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是改革开放以来我们党全部理论和实践的鲜明主题。","options":[{"key":"A","text":"贯彻新发展理念"},{"key":"B","text":"坚持和发展中国特色社会主义"},{"key":"C","text":"改革开放"},{"key":"D","text":"以经济建设为中心"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0053","subject":"习概","chapter":"单选题","type":"single","stem":"党的二十大提出了（   ）。","options":[{"key":"A","text":"“六个必须坚持 ”"},{"key":"B","text":"“十个明确 ”"},{"key":"C","text":"“十四个坚持 ”"},{"key":"D","text":"“十三个方面成就 ”"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0054","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义最本质的特征是（   ）。","options":[{"key":"A","text":"人民共同富裕"},{"key":"B","text":"人民当家作主"},{"key":"C","text":"中国共产党领导"},{"key":"D","text":"社会主义现代化"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0055","subject":"习概","chapter":"单选题","type":"single","stem":"坚持和发展中国特色社会主义，总任务是（   ）。","options":[{"key":"A","text":"完善和发展中国特色社会主义制度、推进国家治理体系和治理能力现代化"},{"key":"B","text":"建设中国特色社会主义法治体系、建设社会主义法治国家"},{"key":"C","text":"实现社会主义现代化和中华民族伟大复兴，在全面建成小康社会的基础上，分两步走在本世纪中叶建成富强民主文明和谐美丽的社会主义现代化强国"},{"key":"D","text":"建设一支听党指挥、能打胜仗、作风优良的人民军队，把人民军队建设成为世界一流军队"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0056","subject":"习概","chapter":"单选题","type":"single","stem":"全面深化改革的总目标是（   ）。","options":[{"key":"A","text":"坚定道路自信、理论自信、制度自信、文化自信"},{"key":"B","text":"完善和发展中国特色社会主义制度、推进国家治理体系和治理能力现代化"},{"key":"C","text":"建设中国特色社会主义法治体系、建设社会主义法治国家"},{"key":"D","text":"坚持和发展中国特色社会主义"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0057","subject":"习概","chapter":"单选题","type":"single","stem":"世界百年未有之大变局正在加速演变。（  ）仍然是时代主题，但是不稳定不确定性更加突出。","options":[{"key":"A","text":"发展与共享"},{"key":"B","text":"和平与融合"},{"key":"C","text":"和平与发展"},{"key":"D","text":"开放与包容"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0058","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义的战略布局是（   ）。","options":[{"key":"A","text":"“十个明确 ”"},{"key":"B","text":"“十四个坚持 ”"},{"key":"C","text":"“ 四个全面 ”"},{"key":"D","text":"“五位一体 ”"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0059","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义的总体布局是（   ）。","options":[{"key":"A","text":"“三位一体 ”"},{"key":"B","text":"“ 四位一体 ”"},{"key":"C","text":"“五位一体 ”"},{"key":"D","text":"“六位一体 ”"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0060","subject":"习概","chapter":"单选题","type":"single","stem":"习近平新时代中国特色社会主义思想内容十分丰富，涵盖改革发展稳定、内政外交国防、治党治国治军等各个领域、各个方面，构成了一个系统完整、逻辑严密、相互贯通的思想理论体系。下面是指导思想层面的表述的是（   ）。","options":[{"key":"A","text":"“ 四个全面 ”"},{"key":"B","text":"“十四个坚持 ”"},{"key":"C","text":"“十个明确 ”"},{"key":"D","text":"“ 四个伟大 ”"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0061","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义道路是（  ）。","options":[{"key":"A","text":"实现途径"},{"key":"B","text":"行动指南"},{"key":"C","text":"根本保障"},{"key":"D","text":"精神力量"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0062","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）宣布，中国特色社会主义进入了新时代，这是我国发展新的历史方位。","options":[{"key":"A","text":"党的十八大"},{"key":"B","text":"党的二十大"},{"key":"C","text":"党的十七大"},{"key":"D","text":"党的十九大"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0063","subject":"习概","chapter":"单选题","type":"single","stem":"习近平总书记在十九大报告中指出，中国特色社会主义进入新时代，我国社会主要矛盾（ ）。","options":[{"key":"A","text":"已经转化为人民日益增长的美好生活需要和不平衡不充分的发展之间的矛盾"},{"key":"B","text":"仍然是无产阶级同资产阶级之间的矛盾"},{"key":"C","text":"官僚资本同民族资本之间的矛盾"},{"key":"D","text":"是人民日益增长的物质文化需要同落后的社会生产之间的矛盾。"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0064","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）是坚持和发展中国特色社会主义的行动指南。","options":[{"key":"A","text":"党的基本路线"},{"key":"B","text":"党的基本理论"},{"key":"C","text":"党的基本方略"},{"key":"D","text":"党的基本政策"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0065","subject":"习概","chapter":"单选题","type":"single","stem":"中国共产党为什么能，中国特色社会主义为什么好，归根到底是（）。","options":[{"key":"A","text":"马克思主义行，是中国化时代化的马克思主义行"},{"key":"B","text":"中国共产党能"},{"key":"C","text":"中国特色社会主义好"},{"key":"D","text":"靠坚持四项基本原则，不犯错误"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0066","subject":"习概","chapter":"单选题","type":"single","stem":"（  ） 是当代中国发展进步的根本制度保障，具有明显制度优势。","options":[{"key":"A","text":"中国特色社会主义制度"},{"key":"B","text":"中国特色社会主义经济制度"},{"key":"C","text":"中国特色社会主义理论体系"},{"key":"D","text":"中国特色社会主义道路"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0067","subject":"习概","chapter":"单选题","type":"single","stem":"一百年来，中国共产党团结带领中国人民进行的一切奋斗、一切牺牲、一切创造，归结起来就是一个主题（ ）。","options":[{"key":"A","text":"建立新中国"},{"key":"B","text":"追求共同富裕"},{"key":"C","text":"实现中华民族伟大复兴"},{"key":"D","text":"实现人民对美好生活的向往"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0068","subject":"习概","chapter":"单选题","type":"single","stem":"中国梦归根到底是（  ），必须紧紧依靠人民来实现，必须不断为人民造福。","options":[{"key":"A","text":"国家的梦"},{"key":"B","text":"人民的梦"},{"key":"C","text":"民族的梦"},{"key":"D","text":"世界的梦"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0069","subject":"习概","chapter":"单选题","type":"single","stem":"中华民族伟大复兴的中国梦是（   ）相统一的梦。","options":[{"key":"A","text":"国家情怀、民族情怀、人民情怀"},{"key":"B","text":"国家情怀、民族情怀、社会情怀"},{"key":"C","text":"民族情怀、世界情怀、人民情怀"},{"key":"D","text":"国家情怀、家庭情怀、人民情怀"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0070","subject":"习概","chapter":"单选题","type":"single","stem":"实现中国梦必须走中国道路，这就是（   ）。","options":[{"key":"A","text":"中华民族大团结之路"},{"key":"B","text":"社会发展之路"},{"key":"C","text":"人民民主专政之路"},{"key":"D","text":"中国特色社会主义道路"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0071","subject":"习概","chapter":"单选题","type":"single","stem":"实现中国梦必须凝聚中国力量，这就是（   ）。","options":[{"key":"A","text":"各族人民大团结的力量"},{"key":"B","text":"中国共产党的领导力量"},{"key":"C","text":"中高速增长的经济力量。"},{"key":"D","text":"保障有力的军事力量"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0072","subject":"习概","chapter":"单选题","type":"single","stem":"(   )首次把\"小康\"作为经济建设总的奋斗目标。","options":[{"key":"A","text":"党的十七大"},{"key":"B","text":"党的十五大"},{"key":"C","text":"党的十二大"},{"key":"D","text":"党的十一届三中全会"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0073","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）针对当时小康低水平、不全面、发展很不平衡的实际，提出全面建设小康社会目标","options":[{"key":"A","text":"党的十四大"},{"key":"B","text":"党的十六大"},{"key":"C","text":"党的十五大"},{"key":"D","text":"党的十七大"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0074","subject":"习概","chapter":"单选题","type":"single","stem":"从全面建设社会主义现代化国家进程的阶段安排看来，到 2035 年，我国将(  ) 。","options":[{"key":"A","text":"全面建成小康社会"},{"key":"B","text":"实现中华民族伟大复兴的中国梦"},{"key":"C","text":"把我国建设成为富强美丽文明和谐的社会现代化强国。"},{"key":"D","text":"基本实现社会主义现代化"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0075","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是推进现代化最坚实的根基、最深厚的力量。","options":[{"key":"A","text":"文化"},{"key":"B","text":"中国共产党的领导"},{"key":"C","text":"人民"},{"key":"D","text":"中华文明"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0076","subject":"习概","chapter":"单选题","type":"single","stem":"2021年 7 月 1 日，习近平在天安门城楼上庄严宣告，经过全党全国各族人民持续奋斗，我们实现了（   ）。","options":[{"key":"A","text":"第一个百年奋斗目标"},{"key":"B","text":"社会主义现代化国家"},{"key":"C","text":"社会主义现代化强国"},{"key":"D","text":"中华民族伟大复兴"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0077","subject":"习概","chapter":"单选题","type":"single","stem":"全面建成社会主义现代化强国的战略安排，把基本实现社会主义现代化的时间提前了（  ）年。","options":[{"key":"A","text":"25 年"},{"key":"B","text":"15 年"},{"key":"C","text":"35 年"},{"key":"D","text":"10 年"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0078","subject":"习概","chapter":"单选题","type":"single","stem":"习近平指出：“一定要认清，中国最大的国情就是（ ）。什么是中国特色？这就是中国特色。 ”","options":[{"key":"A","text":"人口 14 亿"},{"key":"B","text":"中国共产党的领导"},{"key":"C","text":"人均 GDP 世界第二"},{"key":"D","text":"吃饭是个天大的问题"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0079","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是党的领导的最高原则，是党保持团结统一和强大战斗力的关键所在。","options":[{"key":"A","text":"民主集中制"},{"key":"B","text":"党中央集中统一领导"},{"key":"C","text":"群众路线"},{"key":"D","text":"实事求是"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0080","subject":"习概","chapter":"单选题","type":"single","stem":"维护党中央权威和集中统一领导，最关键的是（  ）。","options":[{"key":"A","text":"坚决维护习近平同志党中央的核心、全党的核心地位"},{"key":"B","text":"实行民主集中制"},{"key":"C","text":"修改党章，加强党中央权力"},{"key":"D","text":"严明政治纪律"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0081","subject":"习概","chapter":"单选题","type":"single","stem":"中国共产党是以（   ）为根本组织原则和领导制度。","options":[{"key":"A","text":"群众路线"},{"key":"B","text":"民主集中制"},{"key":"C","text":"党章"},{"key":"D","text":"政治纪律"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0082","subject":"习概","chapter":"单选题","type":"single","stem":"党的领导制度是我国的（   ）。","options":[{"key":"A","text":"根本领导制度"},{"key":"B","text":"重要制度"},{"key":"C","text":"基本制度"},{"key":"D","text":"政策策略"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0083","subject":"习概","chapter":"单选题","type":"single","stem":"坚持党总揽全局、协调各方的领导核心地位，（  ）形象地说，这就像\"众星捧月\"，这个\"月\"就是中国共产党。","options":[{"key":"A","text":"习近平"},{"key":"B","text":"邓小平"},{"key":"C","text":"毛泽东"},{"key":"D","text":"江泽民"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0084","subject":"习概","chapter":"单选题","type":"single","stem":"中国共产党的性质决定了党的宗旨是（  ）。","options":[{"key":"A","text":"立党为公、执政为民"},{"key":"B","text":"以人为本、执政为民"},{"key":"C","text":"全心全意为人民服务"},{"key":"D","text":"为实现共产主义而奋斗"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0085","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我国的根本领导制度，居于统领地位。","options":[{"key":"A","text":"党的组织原则"},{"key":"B","text":"党的政治原则"},{"key":"C","text":"党的领导制度"},{"key":"D","text":"党的性质宗旨"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0086","subject":"习概","chapter":"单选题","type":"single","stem":"历史和现实证明，（   ）就没有中国特色社会主义的产生与发展。","options":[{"key":"A","text":"没有中国共产党的指导"},{"key":"B","text":"没有中国共产党的组织"},{"key":"C","text":"没有中国共产党的领导"},{"key":"D","text":"没有中国共产党的监督"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0087","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）将党的领导制度明确为我国根本领导制度。","options":[{"key":"A","text":"党的二十届五中全会"},{"key":"B","text":"党的二十届四中全会"},{"key":"C","text":"党的十九届四中全会"},{"key":"D","text":"党的十九届五中全会"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0088","subject":"习概","chapter":"单选题","type":"single","stem":"《中国共产党党章》明确规定，中国共产党是中国工人阶级的先锋队，同时是（   ）。","options":[{"key":"A","text":"中国人民的先锋队"},{"key":"B","text":"中华民族的先锋队"},{"key":"C","text":"中国人民和中华民族的先锋队"},{"key":"D","text":"中国新阶层的先锋队"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0089","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是中国特色社会主义最本质的特征。","options":[{"key":"A","text":"以经济建设为中心"},{"key":"B","text":"以人为本"},{"key":"C","text":"“五位一体总体布局 ”"},{"key":"D","text":"中国共产党的领导"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0090","subject":"习概","chapter":"单选题","type":"single","stem":"面对新时代新挑战新要求，（  ）就是战胜艰难险阻，不断取得胜利的制胜法宝。","options":[{"key":"A","text":"改进完善党的领导"},{"key":"B","text":"坚持和加强党的领导"},{"key":"C","text":"全面推进党的改革"},{"key":"D","text":"增加党员人数"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0091","subject":"习概","chapter":"单选题","type":"single","stem":"中国共产党的领导是中国特色社会主义最本质的特征，这是（  ）以来习近平提出的一个重要论断。","options":[{"key":"A","text":"党的十八大"},{"key":"B","text":"党的十五大"},{"key":"C","text":"党的十九大"},{"key":"D","text":"党的十七大"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0092","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是立党为公、执政为民的本质要求。","options":[{"key":"A","text":"贯彻新发展理念"},{"key":"B","text":"实现高质量发展"},{"key":"C","text":"为民造福"},{"key":"D","text":"政治立场"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0093","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）始终是党的生命线和根本工作路线，是我们党永葆青春活力和战斗力的重要传家宝。","options":[{"key":"A","text":"群众路线"},{"key":"B","text":"经济路线"},{"key":"C","text":"人民立场"},{"key":"D","text":"政治立场"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0094","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是新时代坚持和发展中国特色社会主义的根本立场，是贯穿党治国理政全部活动的一条红线。","options":[{"key":"A","text":"把马克思主义基本原理与中国实际相结合"},{"key":"B","text":"坚持以人民为中心"},{"key":"C","text":"坚持和发展中国特色社会主义"},{"key":"D","text":"“五位一体 ”总体布局"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0095","subject":"习概","chapter":"单选题","type":"single","stem":"中国共产党区别于其他政党的显著标志是（  ）。","options":[{"key":"A","text":"深化改革"},{"key":"B","text":"人民立场"},{"key":"C","text":"促进高质量发展"},{"key":"D","text":"实事求是"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0096","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）是党执政的最大底气，也是党执政最深厚的根基。","options":[{"key":"A","text":"实现共产主义理想"},{"key":"B","text":"物质基础雄厚"},{"key":"C","text":"有丰富经验"},{"key":"D","text":"人民"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0097","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是党的工作的最高裁决者和最终评判者。","options":[{"key":"A","text":"实践"},{"key":"B","text":"人民"},{"key":"C","text":"国务院"},{"key":"D","text":"党中央"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0098","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是贯彻群众路线的有效途径。","options":[{"key":"A","text":"以人民为中心"},{"key":"B","text":"调查研究"},{"key":"C","text":"把人民对美好生活作为奋斗目标"},{"key":"D","text":"构建新发展格局"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0099","subject":"习概","chapter":"单选题","type":"single","stem":"我们党讲宗旨，讲了很多话，但说到底还是（ ）这句话。","options":[{"key":"A","text":"以人民为中心"},{"key":"B","text":"为人民服务"},{"key":"C","text":"坚持人民主体地位"},{"key":"D","text":"群众路线是根本工作路线"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0100","subject":"习概","chapter":"单选题","type":"single","stem":"新时代要坚持以人民为中心，在推动社会全面进步中促进（   ）的全面发展。","options":[{"key":"A","text":"人"},{"key":"B","text":"经济"},{"key":"C","text":"政治"},{"key":"D","text":"文化"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0101","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是社会主义的本质要求，是中国式现代化的重要特征。","options":[{"key":"A","text":"共同富裕"},{"key":"B","text":"社会和谐"},{"key":"C","text":"人民主体地位"},{"key":"D","text":"解决社会主要矛盾"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0102","subject":"习概","chapter":"单选题","type":"single","stem":"实现全体人民共同富裕的宏伟目标，最终靠的是（  ）。","options":[{"key":"A","text":"人"},{"key":"B","text":"奋斗"},{"key":"C","text":"实干"},{"key":"D","text":"发展"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0103","subject":"习概","chapter":"单选题","type":"single","stem":"党执政后的最大危险是（  ）。","options":[{"key":"A","text":"消极腐败"},{"key":"B","text":"改革出问题"},{"key":"C","text":"没有坚持公有制的主体地位"},{"key":"D","text":"脱离群众"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0104","subject":"习概","chapter":"单选题","type":"single","stem":"我们党的最大政治优势是（   ）。","options":[{"key":"A","text":"党领导一切"},{"key":"B","text":"走中国特色社会主义道路"},{"key":"C","text":"人多力量大"},{"key":"D","text":"密切联系群众"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0105","subject":"习概","chapter":"单选题","type":"single","stem":"邓小平指出：\"社会主义最大的优越性就是（  ），这是体现社会主义本质的一个东西。\"","options":[{"key":"A","text":"党的领导"},{"key":"B","text":"共同富裕"},{"key":"C","text":"办事效率高"},{"key":"D","text":"走和平发展道路"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0106","subject":"习概","chapter":"单选题","type":"single","stem":"习近平强调：\"（  ）是决定当代中国命运的关键一招，也是决定实现'两个一百年'奋斗目标、实现中华民族伟大复兴的关键一招。\"","options":[{"key":"A","text":"高质量发展"},{"key":"B","text":"改革开放"},{"key":"C","text":"全面依法治国"},{"key":"D","text":"文化自信"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0107","subject":"习概","chapter":"单选题","type":"single","stem":"坚持（    ）和“九二共识 ”，这是祖国统一的政治基础；坚持推动两岸关系和平发展、（    ），这是祖国统一的实践途径。","options":[{"key":"A","text":"和平统一；融合发展"},{"key":"B","text":"一个中国原则；和平发展"},{"key":"C","text":"一个中国原则；融合发展"},{"key":"D","text":"一国两制；融合发展"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0108","subject":"习概","chapter":"单选题","type":"single","stem":"中国坚持对外开放的基本国策，坚定奉行（   ）的开放战略。","options":[{"key":"A","text":"互利共赢"},{"key":"B","text":"不结盟"},{"key":"C","text":"“一带一路 ”倡议"},{"key":"D","text":"构建人类命运共同体"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0109","subject":"习概","chapter":"单选题","type":"single","stem":"\"一带一路\"建设，坚持（   ）原则，机会和成果属于全世界。","options":[{"key":"A","text":"互利共赢"},{"key":"B","text":"共商共建共享"},{"key":"C","text":"共商共建"},{"key":"D","text":"平等互惠"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0110","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是新时代全面深化改革开放的思想前提。","options":[{"key":"A","text":"实事求是"},{"key":"B","text":"解放思想"},{"key":"C","text":"开拓创新"},{"key":"D","text":"贯彻新发展理念"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0111","subject":"习概","chapter":"单选题","type":"single","stem":"党的十九大提出，到（  ）\"各方面制度更加完善，国家治理体系和治理能力现代化基本实现\"。","options":[{"key":"A","text":"2035 年"},{"key":"B","text":"2030 年"},{"key":"C","text":"2025 年"},{"key":"D","text":"2020 年"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0112","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义制度和国家治理体系是以（    ）为指导、植根中国大地、具有深厚中华文化根基、深得人民拥护的制度和治理体系。","options":[{"key":"A","text":"社会主义"},{"key":"B","text":"中国特色社会主义"},{"key":"C","text":"马克思主义"},{"key":"D","text":"毛泽东思想"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0113","subject":"习概","chapter":"单选题","type":"single","stem":"坚持和完善中国特色社会主义制度、推进国家治理体系和治理能力现代化，不仅要建立完善的制度体系，还要在不断提高（  ）上狠下功夫。","options":[{"key":"A","text":"民主与法治"},{"key":"B","text":"制度创新和社会和谐"},{"key":"C","text":"社会发展和经济增速"},{"key":"D","text":"制度执行力和治理能力"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0114","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）作出了全面深化改革的决定。","options":[{"key":"A","text":"党的十八大"},{"key":"B","text":"党的十八届三中全会"},{"key":"C","text":"党的十九大"},{"key":"D","text":"党的十九届六中全会"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0115","subject":"习概","chapter":"单选题","type":"single","stem":"全面深化改革能否顺利推进，关键取决于党，取决于（   ）。","options":[{"key":"A","text":"全体人民的共同参与"},{"key":"B","text":"党的集中统一领导"},{"key":"C","text":"全方位对外开放"},{"key":"D","text":"社会主义的发展方向"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0116","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是运用国家制度管理国家各方面事务的能力。","options":[{"key":"A","text":"治理能力"},{"key":"B","text":"治理体系"},{"key":"C","text":"管理能力"},{"key":"D","text":"协调能力"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0117","subject":"习概","chapter":"单选题","type":"single","stem":"（   ），习近平先后提出共建\"丝绸之路经济带\"和\"21世纪海上丝绸之路\"的重大倡议。","options":[{"key":"A","text":"2015 年 9 月和 10 月"},{"key":"B","text":"2014 年 9 月和 10 月"},{"key":"C","text":"2013 年 9 月和 10 月"},{"key":"D","text":"2012 年 9 月和 10 月"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0118","subject":"习概","chapter":"单选题","type":"single","stem":"中阿新闻交流中心、中阿电子图书馆门户网站正式落地；\"汉语热\"在阿拉伯国家持续升温，沙特、阿联酋、埃及宣布将中文教学纳入国民教育体系。上述现象主要说明 (  )","options":[{"key":"A","text":"各国之间经济互联互通"},{"key":"B","text":"形成了“一带一路 ”产业化集群"},{"key":"C","text":"“一带一路 ”促进人文交流更加深入"},{"key":"D","text":"中华文化成为人类文明的中心"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0119","subject":"习概","chapter":"单选题","type":"single","stem":"推进改革的目的是要不断推进我国社会主义制度（   ），赋予社会主义新的生机活力。","options":[{"key":"A","text":"自我完善和发展"},{"key":"B","text":"现实性和实效性"},{"key":"C","text":"人民性和整体性"},{"key":"D","text":"整体推进和全面发展"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0120","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是实现高质量发展的指导原则。","options":[{"key":"A","text":"新发展阶段"},{"key":"B","text":"新发展方位"},{"key":"C","text":"新发展理念"},{"key":"D","text":"供给侧改革"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0121","subject":"习概","chapter":"单选题","type":"single","stem":"党的十八大以来，我国经济已由高速增长阶段转向（ ）阶段。","options":[{"key":"A","text":"世界级市场"},{"key":"B","text":"高水平开放"},{"key":"C","text":"强动力转换"},{"key":"D","text":"高质量发展"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0122","subject":"习概","chapter":"单选题","type":"single","stem":"（  ） 是引领发展的第一动力。","options":[{"key":"A","text":"劳动力"},{"key":"B","text":"资本"},{"key":"C","text":"科技"},{"key":"D","text":"创新"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0123","subject":"习概","chapter":"单选题","type":"single","stem":"构建高水平社会主义市场经济体制，关键是要（ ）。","options":[{"key":"A","text":"处理好政府和市场的关系"},{"key":"B","text":"处理好当前利益和长远利益的关系"},{"key":"C","text":"处理好中国和外国的关系"},{"key":"D","text":"处理好效率和公平的关系"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0124","subject":"习概","chapter":"单选题","type":"single","stem":"我们乘势而上开启全面建设社会主义现代化国家新征程、向第二个百年奋斗目标进军，这标志着我国进入了一个（  ）。","options":[{"key":"A","text":"新发展时期"},{"key":"B","text":"新发展方位"},{"key":"C","text":"新发展阶段"},{"key":"D","text":"新发展格局"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0125","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是发展行动的先导。","options":[{"key":"A","text":"发展理念"},{"key":"B","text":"发展格局"},{"key":"C","text":"发展方向"},{"key":"D","text":"发展策略"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0126","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）的发展理念，相互贯通、相互促进，是具有内在联系的集合体，要统一贯彻，不能顾此失彼，也不能相互替代。","options":[{"key":"A","text":"改革、和谐、绿色、开放、共享"},{"key":"B","text":"创新、协调、和谐、开放、共赢"},{"key":"C","text":"创新、和谐、绿色、开放、发展"},{"key":"D","text":"创新、协调、绿色、开放、共享"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0127","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是根据我国发展阶段、环境、条件变化提出来的，是重塑我国国际合作和竞争新优势的战略抉择。","options":[{"key":"A","text":"新发展理念"},{"key":"B","text":"新发展格局"},{"key":"C","text":"新发展阶段"},{"key":"D","text":"新发展时期"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0128","subject":"习概","chapter":"单选题","type":"single","stem":"现代化经济体系必须坚持质量第一、（   ）优先。","options":[{"key":"A","text":"利益"},{"key":"B","text":"速度"},{"key":"C","text":"人才"},{"key":"D","text":"效益"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0129","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）是化解我国经济发展面临困难和矛盾的重大举措。","options":[{"key":"A","text":"供给侧结构性改革"},{"key":"B","text":"健全民主法制"},{"key":"C","text":"社会公平正义"},{"key":"D","text":"人民主体地位"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0130","subject":"习概","chapter":"单选题","type":"single","stem":"建设充分发挥（   ），更好发挥政府作用的经济体制。","options":[{"key":"A","text":"市场作用"},{"key":"B","text":"服务业动能"},{"key":"C","text":"社会作用"},{"key":"D","text":"社会福利补给"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0131","subject":"习概","chapter":"单选题","type":"single","stem":"经济改革的方向是要让（  ）在资源配置中发挥决定性作用。","options":[{"key":"A","text":"科技"},{"key":"B","text":"创新"},{"key":"C","text":"政府"},{"key":"D","text":"市场"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0132","subject":"习概","chapter":"单选题","type":"single","stem":"我国经济已由高速增长阶段转向（ ），正处在转变发展方式、优化经济结构、转换增长动力的攻关期。","options":[{"key":"A","text":"高质量发展阶段"},{"key":"B","text":"中高速阶段"},{"key":"C","text":"低速阶段"},{"key":"D","text":"高水平发展阶段"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0133","subject":"习概","chapter":"单选题","type":"single","stem":"国有企业是中国特色社会主义的重要物质基础和政治基础，关系（  ）地位的巩固，关系我们党的执政地位和执政能力，关系我国社会主义制度。","options":[{"key":"A","text":"人民主体"},{"key":"B","text":"公有制主体"},{"key":"C","text":"经济体制主体"},{"key":"D","text":"社会发展主体"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0134","subject":"习概","chapter":"单选题","type":"single","stem":"必须坚持(   )是第一生产力。","options":[{"key":"A","text":"人才"},{"key":"B","text":"资源"},{"key":"C","text":"科技"},{"key":"D","text":"环境"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0135","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是发展第一动力。","options":[{"key":"A","text":"科技"},{"key":"B","text":"人才"},{"key":"C","text":"创新"},{"key":"D","text":"党的领导"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0136","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）提出\"科学技术是第一生产力\"。","options":[{"key":"A","text":"毛泽东"},{"key":"B","text":"邓小平"},{"key":"C","text":"习近平"},{"key":"D","text":"胡锦涛"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0137","subject":"习概","chapter":"单选题","type":"single","stem":"科教兴国是我国的（  ）。","options":[{"key":"A","text":"基本国策"},{"key":"B","text":"基本政策"},{"key":"C","text":"基本路线"},{"key":"D","text":"基本战略"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0138","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是民族振兴、社会进步的基石。","options":[{"key":"A","text":"科技"},{"key":"B","text":"教育"},{"key":"C","text":"共同富裕"},{"key":"D","text":"人才"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0139","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是发展教育的根本尺度。","options":[{"key":"A","text":"科技突破"},{"key":"B","text":"人民满意"},{"key":"C","text":"实现共同富裕"},{"key":"D","text":"发展生产力"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0140","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是国家强盛之基、安全之要。","options":[{"key":"A","text":"科技自立自强"},{"key":"B","text":"人才引进"},{"key":"C","text":"共同富裕"},{"key":"D","text":"改革开放"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0141","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我们攀登世界科技高峰的必由之路。","options":[{"key":"A","text":"自主创新"},{"key":"B","text":"脱贫攻坚"},{"key":"C","text":"守正创新"},{"key":"D","text":"信息技术"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0142","subject":"习概","chapter":"单选题","type":"single","stem":"必须坚持教育优先发展，把（  ）作为教育的根本任务，办好人民满意的教育。","options":[{"key":"A","text":"立德树人"},{"key":"B","text":"社会实践"},{"key":"C","text":"创新拔尖"},{"key":"D","text":"专业技术"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0143","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是科技创新的源头。我国面临的很多\"卡脖子\"技术问题，根子是基础理论研究跟不上。","options":[{"key":"A","text":"应用研究"},{"key":"B","text":"国家实验室"},{"key":"C","text":"经济特区"},{"key":"D","text":"基础研究"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0144","subject":"习概","chapter":"单选题","type":"single","stem":"我国是工人阶级领导的、以工农联盟为基础的(  )的社会主义国家，国家一切权力属于人民。","options":[{"key":"A","text":"人民民主专政"},{"key":"B","text":"人民当家作主"},{"key":"C","text":"中国共产党领导"},{"key":"D","text":"民主专政"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0145","subject":"习概","chapter":"单选题","type":"single","stem":"(  )是人民当家作主和依法治国的根本保证。","options":[{"key":"A","text":"人民民主"},{"key":"B","text":"党的领导"},{"key":"C","text":"宪法"},{"key":"D","text":"全过程民主"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0146","subject":"习概","chapter":"单选题","type":"single","stem":"人民当家作主是社会主义民主政治的本质特征，(    )是党领导人民治理国家的基本方式.","options":[{"key":"A","text":"依法治国"},{"key":"B","text":"坚持系统观念"},{"key":"C","text":"全过程民主"},{"key":"D","text":"民主集中制"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0147","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是党克敌制胜、执政兴国的重要法宝，是团结海内外全体中华儿女实现中华民族伟大复兴的重要法宝。","options":[{"key":"A","text":"协商民主"},{"key":"B","text":"统一战线"},{"key":"C","text":"全过程人民民主"},{"key":"D","text":"实现中华民族伟大复兴"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0148","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是统一战线最核心、最根本的问题。","options":[{"key":"A","text":"大团结大联合"},{"key":"B","text":"广交朋友"},{"key":"C","text":"凝聚人心"},{"key":"D","text":"坚持党的领导"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0149","subject":"习概","chapter":"单选题","type":"single","stem":"统战工作的关键是要(   )。","options":[{"key":"A","text":"坚持求同存异"},{"key":"B","text":"坚持党的领导"},{"key":"C","text":"坚持同一性"},{"key":"D","text":"坚持多样性"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0150","subject":"习概","chapter":"单选题","type":"single","stem":"社会主义民主的实质是（   ）。","options":[{"key":"A","text":"民主集中制"},{"key":"B","text":"人民当家作主"},{"key":"C","text":"人民代表大会制度"},{"key":"D","text":"中华民族大团结"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0151","subject":"习概","chapter":"单选题","type":"single","stem":"一个国家是不是民主，应该由这个国家的（   ）来评判，而不应该由外部少数人指手画脚来评判。","options":[{"key":"A","text":"人民"},{"key":"B","text":"执政党"},{"key":"C","text":"社会团体"},{"key":"D","text":"国家性质"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0152","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是社会主义的生命，没有民主就没有社会主义。","options":[{"key":"A","text":"人民民主"},{"key":"B","text":"人民当家作主"},{"key":"C","text":"以人民为中心"},{"key":"D","text":"坚持人民的主体地位"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0153","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是中国发展全过程人民民主的根本保证。","options":[{"key":"A","text":"人民当家作主"},{"key":"B","text":"中国特色社会主义制度"},{"key":"C","text":"人民民主专政"},{"key":"D","text":"中国共产党的领导"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0154","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是指民主的制度安排，实质民主是指民主始终追求的价值目标，二者有机结合。","options":[{"key":"A","text":"程序民主"},{"key":"B","text":"协商民主"},{"key":"C","text":"人民民主"},{"key":"D","text":"全过程人民民主"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0155","subject":"习概","chapter":"单选题","type":"single","stem":"(  )是党领导人民治理国家的基本方式。","options":[{"key":"A","text":"以人民为中心"},{"key":"B","text":"绿色发展"},{"key":"C","text":"依法治国"},{"key":"D","text":"人民当家作主"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0156","subject":"习概","chapter":"单选题","type":"single","stem":"全面依法治国的唯一正确道路是(   )。","options":[{"key":"A","text":"中国特色社会主义道路"},{"key":"B","text":"中国特色社会主义政治发展道路"},{"key":"C","text":"中国特色社会主义法治道路"},{"key":"D","text":"中国特色社会主义法制道路"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0157","subject":"习概","chapter":"单选题","type":"single","stem":"“（    ） ”分裂是祖国统一的最大障碍，是民族复兴的严重隐患。","options":[{"key":"A","text":"台独"},{"key":"B","text":"港独"},{"key":"C","text":"疆独"},{"key":"D","text":"藏独"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0158","subject":"习概","chapter":"单选题","type":"single","stem":"1997 年，（   ）确立依法治国为治理国家的基本方略，把建设社会主义法治国家，确定为社会主义现代化建设的重要目标。","options":[{"key":"A","text":"党的十四大"},{"key":"B","text":"党的十五大"},{"key":"C","text":"党的十三届四中全会"},{"key":"D","text":"党的十六大"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0159","subject":"习概","chapter":"单选题","type":"single","stem":"（     ）是社会主义法治最根本的保证。","options":[{"key":"A","text":"中国特色社会主义制度"},{"key":"B","text":"党的领导"},{"key":"C","text":"严密的法治监督体系"},{"key":"D","text":"全面深化改革"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0160","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是中国特色社会主义法治体系的根本制度基础，是全面推进依法治国的根本制度保障。","options":[{"key":"A","text":"中国特色社会主义制度"},{"key":"B","text":"党的领导"},{"key":"C","text":"马克思主义指导"},{"key":"D","text":"以德治国"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0161","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是中国特色社会主义的本质要求和重要保障。","options":[{"key":"A","text":"全面建设社会主义现代化国家"},{"key":"B","text":"全面依法治国"},{"key":"C","text":"全面深化改革"},{"key":"D","text":"全面从严治党"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0162","subject":"习概","chapter":"单选题","type":"single","stem":"全面依法治国的总抓手是(     )。","options":[{"key":"A","text":"建设中国特色社会主义法治体系，建设社会主义法治国家"},{"key":"B","text":"建设中国特色社会主义法治体系"},{"key":"C","text":"建设社会主义法治国家"},{"key":"D","text":"坚持中国共产党的领导"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0163","subject":"习概","chapter":"单选题","type":"single","stem":"法治监督体系以(      )为重点。","options":[{"key":"A","text":"约束公权力运行"},{"key":"B","text":"思想教育"},{"key":"C","text":"制度建设"},{"key":"D","text":"少数领导干部"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0164","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是推进全面依法治国的根本保证。","options":[{"key":"A","text":"党的领导"},{"key":"B","text":"人民当家作主"},{"key":"C","text":"社会和谐稳定"},{"key":"D","text":"经济社会发展"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0165","subject":"习概","chapter":"单选题","type":"single","stem":"全面依法治国最广泛、最深厚的基础是（   ）。","options":[{"key":"A","text":"党的领导"},{"key":"B","text":"社会稳定"},{"key":"C","text":"人民"},{"key":"D","text":"社会主义民主"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0166","subject":"习概","chapter":"单选题","type":"single","stem":"全面依法治国的总目标是(   )。","options":[{"key":"A","text":"建设中国特色社会主义法治体系"},{"key":"B","text":"建设中国特色社会主义法治体系，建设社会主义法治国家"},{"key":"C","text":"建设社会主义法治国家"},{"key":"D","text":"有法可依、有法必依、违法必究、执法必严"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0167","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是国家治理体系和治理能力的重要依托。","options":[{"key":"A","text":"法治"},{"key":"B","text":"民主"},{"key":"C","text":"人民"},{"key":"D","text":"党的领导"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0168","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是司法的灵魂和生命。","options":[{"key":"A","text":"公平正义"},{"key":"B","text":"民主法治"},{"key":"C","text":"诚信友善"},{"key":"D","text":"社会和谐"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0169","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）既是全面从严治党的重要依据，也是全面依法治国的有力保障。","options":[{"key":"A","text":"党内法规"},{"key":"B","text":"党的纪律条例"},{"key":"C","text":"党章"},{"key":"D","text":"党的监督机制"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0170","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是国家根本法，是党和人民意志的集中体现，是国家各种制度和法律法规的总依据。","options":[{"key":"A","text":"法律总纲"},{"key":"B","text":"民法典"},{"key":"C","text":"宪法"},{"key":"D","text":"诉讼法"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0171","subject":"习概","chapter":"单选题","type":"single","stem":"我们讲坚持依宪治国、依宪执政，就包括坚持宪法确定的（  ）地位不动摇。","options":[{"key":"A","text":"人民当家作主"},{"key":"B","text":"中国共产党领导"},{"key":"C","text":"社会主义法治国家"},{"key":"D","text":"宪法权威"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0172","subject":"习概","chapter":"单选题","type":"single","stem":"建设中国特色社会主义法治体系，必须坚持（     ）先行。","options":[{"key":"A","text":"守法"},{"key":"B","text":"司法"},{"key":"C","text":"执法"},{"key":"D","text":"立法"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0173","subject":"习概","chapter":"单选题","type":"single","stem":"建设社会主义文化强国、推动社会主义文化繁荣兴盛，关键在于（）。","options":[{"key":"A","text":"坚定中国特色社会主义文化自信"},{"key":"B","text":"高质量发展"},{"key":"C","text":"提高综合国力"},{"key":"D","text":"贯彻新发展理念"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0174","subject":"习概","chapter":"单选题","type":"single","stem":"坚持马克思主义在意识形态领域指导地位的制度是中国特色社会主义制度体系的一项（  ）。","options":[{"key":"A","text":"基本制度"},{"key":"B","text":"根本制度"},{"key":"C","text":"重要制度"},{"key":"D","text":"基本政策"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0175","subject":"习概","chapter":"单选题","type":"single","stem":"建设中国特色社会主义文化，必须牢牢掌握(   ).","options":[{"key":"A","text":"马克思主义的科学理论"},{"key":"B","text":"网络空间的治理和引导"},{"key":"C","text":"意识形态工作领导权"},{"key":"D","text":"中国特色社会主义科学体系的构建"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0176","subject":"习概","chapter":"单选题","type":"single","stem":"培育和践行社会主义核心价值观，要把(   )融入社会生活各个方面。","options":[{"key":"A","text":"社会主义核心价值体系"},{"key":"B","text":"理想信念、价值理念、道德观念"},{"key":"C","text":"中华优秀传统文化"},{"key":"D","text":"社会主义核心价值观"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0177","subject":"习概","chapter":"单选题","type":"single","stem":"(   )是一个民族赖以维系的精神纽带，是一个国家共同的思想道德基础。","options":[{"key":"A","text":"社会主义核心价值观"},{"key":"B","text":"核心价值观"},{"key":"C","text":"理想信念"},{"key":"D","text":"社会主义核心价值体系"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0178","subject":"习概","chapter":"单选题","type":"single","stem":"建设社会主义文化强国，必须培养高度的(   )。","options":[{"key":"A","text":"文化自觉"},{"key":"B","text":"文化自信"},{"key":"C","text":"文化创造活力"},{"key":"D","text":"文化软实力"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0179","subject":"习概","chapter":"单选题","type":"single","stem":"构建中国特色哲学社会科学，是掌握意识形态工作领导权的内在要求，首要的是(   )。","options":[{"key":"A","text":"旗帜鲜明坚持以马克思主义为指导，深化马克思主义理论研究和建设"},{"key":"B","text":"在学科体系、学术体系等方面体现中国特色、中国风格、中国气派"},{"key":"C","text":"建设中国特色新型智库"},{"key":"D","text":"拒绝一切来自西方哲学社会科学的影响"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0180","subject":"习概","chapter":"单选题","type":"single","stem":"下列观点和认识中，错误的是 (    )。","options":[{"key":"A","text":"当今时代，文化在综合国力竞争中的地位日益重要，谁占据了文化发展的制高点，谁就能够更好地在激烈的国际竞争中掌握主动权"},{"key":"B","text":"文化强国既表现为具有高度文化素养的国民，也表现为发达的文化产业，还表现为强大的文化软实力"},{"key":"C","text":"文化自信是一个国家、一个民族发展中更基本、更深沉、更持久的力量。坚定文化自信，事关文化安全，事关民族精神的独立性"},{"key":"D","text":"文化是一种跨越国界、跨越民族、跨越时空的普适性精神力量，因此，要积极融入世界文化，完全没有必要坚守中华文化立场、走中国特色社会主义文化发展道路"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0181","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是更基础、更广泛、更深厚的自信，是一个国家、一个民族发展中最基本、最深沉、最持久的力量。","options":[{"key":"A","text":"文化自信"},{"key":"B","text":"文化自觉"},{"key":"C","text":"文化软实力"},{"key":"D","text":"中国特色社会主义文化"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0182","subject":"习概","chapter":"单选题","type":"single","stem":"一个国家、一个民族的强盛，总是以文化兴盛为支撑的，中华民族伟大复兴需要以（    ）发展繁荣为条件。","options":[{"key":"A","text":"社会主义经济"},{"key":"B","text":"社会主义制度"},{"key":"C","text":"中华文化"},{"key":"D","text":"社会主义文化"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0183","subject":"习概","chapter":"单选题","type":"single","stem":"(   )是担负文化使命、实现中华民族伟大复兴的根本保证。","options":[{"key":"A","text":"党的领导"},{"key":"B","text":"文化发展繁荣"},{"key":"C","text":"文化自信"},{"key":"D","text":"科学的民族的大众的文化"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0184","subject":"习概","chapter":"单选题","type":"single","stem":"(   )是当代中国文化发展的灵魂。","options":[{"key":"A","text":"社会主义"},{"key":"B","text":"马克思主义"},{"key":"C","text":"中国特色社会主义"},{"key":"D","text":"中华优秀传统文化"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0185","subject":"习概","chapter":"单选题","type":"single","stem":"(   )提出社会主义核心价值观。","options":[{"key":"A","text":"党的十七大"},{"key":"B","text":"党的十八大"},{"key":"C","text":"党的十九大"},{"key":"D","text":"党的二十大"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0186","subject":"习概","chapter":"单选题","type":"single","stem":"(   )是中华文明的智慧结晶和精华所在，是中华民族的根和魂，是我们在世界文化激荡中站稳脚跟的根基。","options":[{"key":"A","text":"中华优秀传统文化"},{"key":"B","text":"社会主义先进文化"},{"key":"C","text":"革命文化"},{"key":"D","text":"中国特色社会主义文化"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0187","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是我们坚持立党为公、执政为民的本质要求。","options":[{"key":"A","text":"增进民生福祉"},{"key":"B","text":"建立强大的国防"},{"key":"C","text":"全面依法治国"},{"key":"D","text":"思想政治教育"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0188","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我们一切工作的出发点和落脚点。","options":[{"key":"A","text":"构建新发展格局"},{"key":"B","text":"让老百姓过上好日子"},{"key":"C","text":"促进高质量发展"},{"key":"D","text":"问题导向"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0189","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是\"国之大者\"。","options":[{"key":"A","text":"人才辈出"},{"key":"B","text":"建立强大的军队"},{"key":"C","text":"实现社会主义现代化"},{"key":"D","text":"让人民生活幸福"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0190","subject":"习概","chapter":"单选题","type":"single","stem":"民生是人民幸福之基、社会和谐之本。带领人民群众创造幸福生活，要顺应人民群众对美好生活的向往，坚持（   ）的发展思想，以（   ）为重点，\n发展各项社会事业。","options":[{"key":"A","text":"以经济建设为中心；优先发展教育事业"},{"key":"B","text":"以人为本；提高就业质量和人民收入水平"},{"key":"C","text":"以人民为中心；保障和改善民生"},{"key":"D","text":"以社会和谐为中心；加强社会保障体系建设"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0191","subject":"习概","chapter":"单选题","type":"single","stem":"(  ）是政府联系群众的最终一公里。","options":[{"key":"A","text":"乡村人民政府"},{"key":"B","text":"居委会"},{"key":"C","text":"基层党支部"},{"key":"D","text":"城乡社区"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0192","subject":"习概","chapter":"单选题","type":"single","stem":"基层治理是国家治理的基石，统筹推进乡镇（街道）和城乡社区治理，是实现（  ）的基础工程。","options":[{"key":"A","text":"国家治理体系和治理能力现代化"},{"key":"B","text":"完善社会治理方式和治理能力"},{"key":"C","text":"中国特色社会主义法治体系建设"},{"key":"D","text":"中华民族伟大复兴"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0193","subject":"习概","chapter":"单选题","type":"single","stem":"要坚持（ ）为主体，提高劳动报酬在初次分配中的比重，完善按要素分配政策。","options":[{"key":"A","text":"按生产要素"},{"key":"B","text":"按社会制度"},{"key":"C","text":"按人民需求"},{"key":"D","text":"按劳分配"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0194","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以人民为中心的发展思想，在高质量发展中促进共同富裕，正确处理( ) 的关系，构建初次分配、再分配、三次分配协调配套的基础性制度安排。","options":[{"key":"A","text":"效率和公平"},{"key":"B","text":"收入和分配"},{"key":"C","text":"经济和社会"},{"key":"D","text":"政府和市场"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0195","subject":"习概","chapter":"单选题","type":"single","stem":"(  ）是最大的民生工程、民心工程、根基工程，是社会稳定的重要保障。","options":[{"key":"A","text":"生产"},{"key":"B","text":"共同富裕"},{"key":"C","text":"就业"},{"key":"D","text":"生活水平"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0196","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）提出：“要像保护眼睛一样保护生态环境，像对待生命一样对待生态环境”","options":[{"key":"A","text":"邓小平"},{"key":"B","text":"江泽民"},{"key":"C","text":"胡锦涛"},{"key":"D","text":"习近平"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0197","subject":"习概","chapter":"单选题","type":"single","stem":"（     ）是工业文明发展到一定阶段的产物。","options":[{"key":"A","text":"农业文明"},{"key":"B","text":"中华文明"},{"key":"C","text":"生态文明"},{"key":"D","text":"文明交流"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0198","subject":"习概","chapter":"单选题","type":"single","stem":"“天地与我并生，而万物与我为一”的“天人合一”思想，代表着我们祖先对处理（  ）的关系的重要认识。","options":[{"key":"A","text":"天与地"},{"key":"B","text":"人与自然"},{"key":"C","text":"人与社会"},{"key":"D","text":"人与人"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0199","subject":"习概","chapter":"单选题","type":"single","stem":"处理好绿水青山和金山银山的关系，关键在人，关键在（  ）。","options":[{"key":"A","text":"效益"},{"key":"B","text":"钱"},{"key":"C","text":"思路"},{"key":"D","text":"高质量发展"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0200","subject":"习概","chapter":"单选题","type":"single","stem":"习近平指出：“（   ）是最公平的公共产品，是最普惠的民生福祉。”","options":[{"key":"A","text":"一带一路"},{"key":"B","text":"法律面前人人平等"},{"key":"C","text":"良好的生态环境"},{"key":"D","text":"按劳分配"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0201","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是全面建设社会主义现代化国家的重要目标，也是满足人民日益增长的优美生态环境需要的必然要求。","options":[{"key":"A","text":"依法治国"},{"key":"B","text":"建设美丽中国"},{"key":"C","text":"共同富裕"},{"key":"D","text":"建设文化强国"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0202","subject":"习概","chapter":"单选题","type":"single","stem":"要树立尊重自然、顺应自然、保护自然的生态文明理念，增强（  ）的意识。","options":[{"key":"A","text":"金山银山不如绿水青山"},{"key":"B","text":"绿水青山就是金山银山"},{"key":"C","text":"金山银山就是绿水青山"},{"key":"D","text":"绿水青山胜过金山银山"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0203","subject":"习概","chapter":"单选题","type":"single","stem":"加快构建生态文明体系，确保到（  ）美丽中国目标基本实现。","options":[{"key":"A","text":"2020 年"},{"key":"B","text":"2025 年"},{"key":"C","text":"2030 年"},{"key":"D","text":"2035 年"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0204","subject":"习概","chapter":"单选题","type":"single","stem":"人因自然而生，人与自然是一种(    )。","options":[{"key":"A","text":"利用关系"},{"key":"B","text":"共生关系"},{"key":"C","text":"敌对关系"},{"key":"D","text":"生存关系"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0205","subject":"习概","chapter":"单选题","type":"single","stem":"习近平“两山论”的突出贡献是（  ）。","options":[{"key":"A","text":"马克思主义生产力观的新成果"},{"key":"B","text":"马克思主义唯物史观的新成果"},{"key":"C","text":"马克思主义文明观的新成果"},{"key":"D","text":"马克思主义世界观的新成果"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0206","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观以（  ）为宗旨，坚持国家安全一切为了人民。","options":[{"key":"A","text":"人民安全"},{"key":"B","text":"政治安全"},{"key":"C","text":"国内安全"},{"key":"D","text":"国际安全"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0207","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观以（   ）为基础，加强经济安全风险预警、防控机制和能力建设。","options":[{"key":"A","text":"国土安全"},{"key":"B","text":"经济安全"},{"key":"C","text":"国内安全"},{"key":"D","text":"国际安全"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0208","subject":"习概","chapter":"单选题","type":"single","stem":"(   )是应对国家安全形势新变化新趋势的战略选择，是全面贯彻落实总体国家安全观的重大举措。","options":[{"key":"A","text":"统筹稳定和发展"},{"key":"B","text":"构建新发展格局"},{"key":"C","text":"构建新安全格局"},{"key":"D","text":"建立强大的军队"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0209","subject":"习概","chapter":"单选题","type":"single","stem":"维护意识形态安全，最主要是（   ）。","options":[{"key":"A","text":"落实意识形态工作责任制"},{"key":"B","text":"把意识形态工作的领导权、管理权、话语权牢牢掌握在党的手中"},{"key":"C","text":"及时掌握意识形态形势和动态"},{"key":"D","text":"坚持和巩固马克思主义在意识形态领域的指导地位"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0210","subject":"习概","chapter":"单选题","type":"single","stem":"维护政权安全，最主要是（   ）。","options":[{"key":"A","text":"建立强大的军队"},{"key":"B","text":"坚持和巩固马克思主义在意识形态领域的指导地位"},{"key":"C","text":"坚持和巩固党的领导和长期执政地位"},{"key":"D","text":"坚持和巩固人民民主专政"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0211","subject":"习概","chapter":"单选题","type":"single","stem":"维护制度安全，最主要是（   ）。","options":[{"key":"A","text":"坚持和完善中国特色社会主义制度"},{"key":"B","text":"坚持和完善人民代表大会制度"},{"key":"C","text":"推进国家治理体系和治理能力现代化"},{"key":"D","text":"全面深化改革"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0212","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是保障国家安全的治本之策。","options":[{"key":"A","text":"增加经费投入"},{"key":"B","text":"健全国家安全体系、加强国家安全制度建设"},{"key":"C","text":"增强维护国家安全能力"},{"key":"D","text":"建设更高水平的平安中国"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0213","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是人民幸福安康的基本要求，是安邦定国的重要基石。","options":[{"key":"A","text":"国家富强"},{"key":"B","text":"人民富裕"},{"key":"C","text":"社会稳定"},{"key":"D","text":"国家安全"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0214","subject":"习概","chapter":"单选题","type":"single","stem":"国家安全工作，归根结底是保障（  ），为群众安居乐业提供坚强保障。有了安全感，获得感才有保障，幸福感才会持久。","options":[{"key":"A","text":"人民利益"},{"key":"B","text":"社会稳定"},{"key":"C","text":"经济发展"},{"key":"D","text":"领土完整"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0215","subject":"习概","chapter":"单选题","type":"single","stem":"每年（  ）被确定为全民国家安全教育日。","options":[{"key":"A","text":"4 月 15 日"},{"key":"B","text":"5 月 17 日"},{"key":"C","text":"6 月 15 日"},{"key":"D","text":"7 月 30 日"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0216","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）将“坚持总体国家安全观”纳入新时代坚持和发展中国特色社会主义的基本方略，并写入党章。","options":[{"key":"A","text":"党的十八届三中全会"},{"key":"B","text":"党的十九届六中全会"},{"key":"C","text":"党的十九大"},{"key":"D","text":"党的二十大"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0217","subject":"习概","chapter":"单选题","type":"single","stem":"走中国特色国家安全道路，努力开创国家安全工作新局面，是对总体国家安全观的贯彻落实，归根到底是为了确保（   ）进程不被迟滞甚至中断。","options":[{"key":"A","text":"社会主义现代化建设"},{"key":"B","text":"全体人民共同富裕"},{"key":"C","text":"中华民族伟大复兴"},{"key":"D","text":"经济社会发展"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0218","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）与人民群众切身利益关系最密切，是人民群众安全感的晴雨表，是社会安定的风向标。","options":[{"key":"A","text":"政治安全"},{"key":"B","text":"经济安全"},{"key":"C","text":"社会安全"},{"key":"D","text":"文化安全"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0219","subject":"习概","chapter":"单选题","type":"single","stem":"面对波谲云诡的国际形势、复杂敏感的周边环境、艰巨繁重的改革发展稳定任务，我们必须树立(      )","options":[{"key":"A","text":"忧患意识"},{"key":"B","text":"零和思维"},{"key":"C","text":"底线思维"},{"key":"D","text":"全局意识"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0220","subject":"习概","chapter":"单选题","type":"single","stem":"党的十八大以来，以习近平同志为核心的党中央围绕新时代（ ），深入进行理论探索和实践创造，形成习近平强军思想。","options":[{"key":"A","text":"坚持和发展什么样的中国特色社会主义、怎样坚持和发展中国特色社会主义"},{"key":"B","text":"建设什么样的社会主义现代化强国、怎样建设社会主义现代化强国"},{"key":"C","text":"建设什么样的长期执政的马克思主义政党、怎样建设长期执政的马克思主义政党"},{"key":"D","text":"建设一支什么样的强大人民军队、怎样建设强大人民军队"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0221","subject":"习概","chapter":"单选题","type":"single","stem":"习近平强军思想明确(  )是人民军队建军之本、强军之魂.","options":[{"key":"A","text":"政治工作"},{"key":"B","text":"党对人民军队的绝对领导"},{"key":"C","text":"练兵备战"},{"key":"D","text":"先进科技"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0222","subject":"习概","chapter":"单选题","type":"single","stem":"把（ ）作为唯一的根本的标准，是有效履行我军根本职能的内在要求，也是提高军队建设质量效益的客观需要。","options":[{"key":"A","text":"政治建军"},{"key":"B","text":"军事改革"},{"key":"C","text":"战斗力"},{"key":"D","text":"军事创新"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0223","subject":"习概","chapter":"单选题","type":"single","stem":"(  )明确提出，党在新时代的强军目标是建设一支听党指挥、能打胜仗、作风优良的人民军队,把人民军队建设成为世界一流军队。","options":[{"key":"A","text":"2012 年 12 月，中央军委扩大会议"},{"key":"B","text":"党的十九大"},{"key":"C","text":"2013 年 3 月，十二届全国人大一次会议"},{"key":"D","text":"党的二十大"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0224","subject":"习概","chapter":"单选题","type":"single","stem":"在新时代的强军目标中，（  ）是核心。","options":[{"key":"A","text":"听党指挥"},{"key":"B","text":"能打胜仗"},{"key":"C","text":"作风优良"},{"key":"D","text":"全面建成世界一流军队"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0225","subject":"习概","chapter":"单选题","type":"single","stem":"90 多年来，人民军队之所以能够始终保持强大的凝聚力向心力战斗力，经受住各种考验，不断从胜利走向胜利，最根本的就是靠（   ）。","options":[{"key":"A","text":"一不怕苦，二不怕死"},{"key":"B","text":"中国共产党的坚强领导"},{"key":"C","text":"改革开放的成功"},{"key":"D","text":"发展先进科学技术"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0226","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是人民军队的鲜明特色和政治优势，也是人民军队战无不胜、攻无不克的重要保证。","options":[{"key":"A","text":"能打胜仗"},{"key":"B","text":"军民情谊"},{"key":"C","text":"听党指挥"},{"key":"D","text":"作风优良"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0227","subject":"习概","chapter":"单选题","type":"single","stem":"要充分发挥政治工作对强军兴军的生命线作用，培养有灵魂、（ ）、有血性、有品德的新时代革命军人。","options":[{"key":"A","text":"不怕苦"},{"key":"B","text":"有本事"},{"key":"C","text":"淡泊名利"},{"key":"D","text":"崇尚光荣"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0228","subject":"习概","chapter":"单选题","type":"single","stem":"力争到二〇三五年（ ）国防和军队现代化，到本世纪中叶把人民军队 ( )世界一流军队。","options":[{"key":"A","text":"全面实现；基本建成"},{"key":"B","text":"全面实现；全面建成"},{"key":"C","text":"基本实现；基本建成"},{"key":"D","text":"基本实现；全面建成"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0229","subject":"习概","chapter":"单选题","type":"single","stem":"军队是要准备打仗的，一切工作都必须坚持（  ）标准，向能打仗、打胜仗聚焦。","options":[{"key":"A","text":"战斗力"},{"key":"B","text":"斗争力"},{"key":"C","text":"战争力"},{"key":"D","text":"硬实力"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0230","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是党指挥枪原则落地生根的坚实基础。","options":[{"key":"A","text":"支部建在排上"},{"key":"B","text":"支部建在连上"},{"key":"C","text":"支部建在营上"},{"key":"D","text":"支部建在团上"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0231","subject":"习概","chapter":"单选题","type":"single","stem":"国防和军队改革取得历史性突破，形成军委管总、战区主战、（ ）新格局，人民军队组织架构和力量体系实现革命性重塑。","options":[{"key":"A","text":"党委领导"},{"key":"B","text":"战区主建"},{"key":"C","text":"军种主战"},{"key":"D","text":"军种主建"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0232","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）,是决定军队建设的政治方向。","options":[{"key":"A","text":"军民融合是关键"},{"key":"B","text":"能打胜仗是核心"},{"key":"C","text":"听党指挥是灵魂"},{"key":"D","text":"作风优良是保证"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0233","subject":"习概","chapter":"单选题","type":"single","stem":"“一国两制”伟大构想，最早是针对(  )提出来的。","options":[{"key":"A","text":"香港问题"},{"key":"B","text":"澳门问题"},{"key":"C","text":"金门问题"},{"key":"D","text":"台湾问题"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0234","subject":"习概","chapter":"单选题","type":"single","stem":"“一国两制”的根本宗旨是(   )。","options":[{"key":"A","text":"保持香港、澳门长期繁荣稳定"},{"key":"B","text":"解决台湾问题"},{"key":"C","text":"维护国家主权、安全、发展利益，保持香港、澳门长期繁荣稳定"},{"key":"D","text":"实现中华民族伟大复兴"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0235","subject":"习概","chapter":"单选题","type":"single","stem":"(   )，这是实现祖国统一的战略思路。","options":[{"key":"A","text":"坚持“和平统一、一国两制 ”基本方针"},{"key":"B","text":"坚持一个中国原则和“九二共识 ”"},{"key":"C","text":"坚持推动两岸关系融合发展"},{"key":"D","text":"坚持在祖国大陆发展进步基础上解决台湾问题"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0236","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是两岸关系的政治基础。","options":[{"key":"A","text":"继续推进两岸“三通 ”"},{"key":"B","text":"促进两岸人文交流"},{"key":"C","text":"协商解决两岸同胞关心的问题"},{"key":"D","text":"一个中国原则"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0237","subject":"习概","chapter":"单选题","type":"single","stem":"“一国两制”是一个完整的概念。“一国”是实行“两制”的（ ），“两制”从属和派生于“一国”并统一于“一国”之内。","options":[{"key":"A","text":"目标和原则"},{"key":"B","text":"前提和基础"},{"key":"C","text":"方向和路径"},{"key":"D","text":"结果和目标"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0238","subject":"习概","chapter":"单选题","type":"single","stem":"中央政府对特别行政区拥有（  ），这是特别行政区高度自治权的源头。","options":[{"key":"A","text":"自主选择权"},{"key":"B","text":"全面管治权"},{"key":"C","text":"高度管理权"},{"key":"D","text":"立法管治权"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0239","subject":"习概","chapter":"单选题","type":"single","stem":"能够确保香港、澳门回归后长期繁荣稳定的最佳制度是（    ）。","options":[{"key":"A","text":"一国两制"},{"key":"B","text":"社会主义制度"},{"key":"C","text":"资本主义制度"},{"key":"D","text":"中西结合制度"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0240","subject":"习概","chapter":"单选题","type":"single","stem":"两岸关系和平发展的最大障碍是（    ）。","options":[{"key":"A","text":"“ 台独 ”"},{"key":"B","text":"制度不同"},{"key":"C","text":"经济发展水平不同"},{"key":"D","text":"信仰不同"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0241","subject":"习概","chapter":"单选题","type":"single","stem":"(   )，这是实现祖国统一的战略支撑。","options":[{"key":"A","text":"坚持党中央对对台工作的集中统一领导"},{"key":"B","text":"坚持反对外部势力干涉"},{"key":"C","text":"坚持团结台湾同胞、争取台湾民心"},{"key":"D","text":"坚持决不承诺放弃使用武力"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0242","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我国各族人民的生命线。","options":[{"key":"A","text":"社会和谐"},{"key":"B","text":"人民幸福"},{"key":"C","text":"民族团结"},{"key":"D","text":"共同富裕"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0243","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以（  ）为统领加强党对对外工作的集中统一领导。","options":[{"key":"A","text":"实现中华民族伟大复兴"},{"key":"B","text":"维护党中央权威"},{"key":"C","text":"政治纪律"},{"key":"D","text":"党中央"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0244","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以（  ）为原则推动“一带一路”建设。","options":[{"key":"A","text":"平等协商"},{"key":"B","text":"互利共赢"},{"key":"C","text":"共商共建"},{"key":"D","text":"共商共建共享"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0245","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以（  ）为底线维护国家主权、安全、发展利益","options":[{"key":"A","text":"和平发展"},{"key":"B","text":"国土完整"},{"key":"C","text":"互惠互利"},{"key":"D","text":"国家核心利益"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0246","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以（   ）为理念引领全球治理体系改革。","options":[{"key":"A","text":"公平正义"},{"key":"B","text":"集体安全"},{"key":"C","text":"绿色发展"},{"key":"D","text":"高质量发展"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0247","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以(  )为宗旨推动构建人类命运共同体。","options":[{"key":"A","text":"中华民族伟大复兴"},{"key":"B","text":"维护世界和平、促进共同发展"},{"key":"C","text":"以共商共建共享"},{"key":"D","text":"维护党中央权威"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0248","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是新时代中国外交的基本原则。","options":[{"key":"A","text":"互相尊重"},{"key":"B","text":"坚持走和平发展道路"},{"key":"C","text":"礼尚往来"},{"key":"D","text":"开放包容"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0249","subject":"习概","chapter":"单选题","type":"single","stem":"构建人类命运共同体思想，核心是“建设持久和平、普遍安全、共同繁荣、 (    )的世界”。","options":[{"key":"A","text":"合作共赢、持续发展"},{"key":"B","text":"开放包容、合作共赢"},{"key":"C","text":"合作共赢、清洁美丽"},{"key":"D","text":"开放包容、清洁美丽"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0250","subject":"习概","chapter":"单选题","type":"single","stem":"（ ）是构建人类命运共同体的重要思想基础，凝聚了人类不同文明的价值共识。","options":[{"key":"A","text":"人类理想追求"},{"key":"B","text":"全人类共同价值"},{"key":"C","text":"全球经济发展"},{"key":"D","text":"世界一体化建设"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0251","subject":"习概","chapter":"单选题","type":"single","stem":"新型国际关系“新”在（    ）。","options":[{"key":"A","text":"经济发展"},{"key":"B","text":"合作共赢"},{"key":"C","text":"开放包容"},{"key":"D","text":"人类文明"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0252","subject":"习概","chapter":"单选题","type":"single","stem":"坚持以（   ）为依托打造全球伙伴关系。","options":[{"key":"A","text":"深化外交布局"},{"key":"B","text":"维护世界和平、促进共同发展"},{"key":"C","text":"共商共建共享"},{"key":"D","text":"维护党中央权威"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0253","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我国对外工作的出发点和落脚点,是中国外交的神圣使命。。","options":[{"key":"A","text":"维护我国人民的利益"},{"key":"B","text":"维护世界人民的利益"},{"key":"C","text":"服务民族复兴"},{"key":"D","text":"维护国家主权、安全、发展利益"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0254","subject":"习概","chapter":"单选题","type":"single","stem":"我们将秉持（  ）的全球治理观，积极参与全球治理体系改革和建设。","options":[{"key":"A","text":"相互尊重"},{"key":"B","text":"公平正义"},{"key":"C","text":"合作共赢"},{"key":"D","text":"共商共建共享"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0255","subject":"习概","chapter":"单选题","type":"single","stem":"(   )，是全人类的共同价值，也是联合国的崇高目标。 目标远未完成，我们仍须努力。","options":[{"key":"A","text":"经济、安全、公平、正义、合作、共赢"},{"key":"B","text":"和平、发展、公平、正义、民主、 自由"},{"key":"C","text":"和平、发展、合作、开放、民主、 自由"},{"key":"D","text":"经济、发展、合作、包容、民主、共赢"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0256","subject":"习概","chapter":"单选题","type":"single","stem":"全面建设社会主义现代化国家、全面推进中华民族伟大复兴，关键在党，关键在（   ）。","options":[{"key":"A","text":"党中央"},{"key":"B","text":"高质量发展"},{"key":"C","text":"全面从严治党"},{"key":"D","text":"维护党中央权威"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0257","subject":"习概","chapter":"单选题","type":"single","stem":"坚持党要管党、全面从严治党，以党的（  ）为统领。","options":[{"key":"A","text":"政治建设"},{"key":"B","text":"思想建设"},{"key":"C","text":"组织建设"},{"key":"D","text":"作风建设"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0258","subject":"习概","chapter":"单选题","type":"single","stem":"党的十九大强调，党的（   ）是党的根本性建设，要摆在首位。","options":[{"key":"A","text":"政治建设"},{"key":"B","text":"思想建设"},{"key":"C","text":"组织建设"},{"key":"D","text":"作风建设"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0259","subject":"习概","chapter":"单选题","type":"single","stem":"经过不懈努力，党找到了（  ）这一跳出治乱兴衰历史周期率的第二个答案，确保党永远不变质、不变色、不变味。","options":[{"key":"A","text":"新发展理念"},{"key":"B","text":"自我革命"},{"key":"C","text":"自我完善"},{"key":"D","text":"总体国家安全观"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0260","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是我们党区别于其他政党的显著标志","options":[{"key":"A","text":"勇于自我革命"},{"key":"B","text":"勇于创新"},{"key":"C","text":"勇于挑战"},{"key":"D","text":"勇于突破"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0261","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是党的建设的一贯要求和根本方针。","options":[{"key":"A","text":"勇于自我革命"},{"key":"B","text":"党要管党、从严治党"},{"key":"C","text":"与时俱进"},{"key":"D","text":"“ 四个意识 ”和“两个维护 ”"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0262","subject":"习概","chapter":"单选题","type":"single","stem":"（  ）是党的政治建设的首要任务。","options":[{"key":"A","text":"增强“ 四个意识 ”"},{"key":"B","text":"贯彻“ 四个全面 ”"},{"key":"C","text":"学习贯彻习近平新时代中国特色社会主义思想"},{"key":"D","text":"保证全党服从中央，维护党中央权威和集中统一领导"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0263","subject":"习概","chapter":"单选题","type":"single","stem":"（   ）是党的基础性建设。","options":[{"key":"A","text":"政治建设"},{"key":"B","text":"思想建设"},{"key":"C","text":"制度建设"},{"key":"D","text":"作风建设"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0264","subject":"习概","chapter":"单选题","type":"single","stem":"新中国成立以来，中国共产党人提出跳出历史周期率的两个答案是（  ）。","options":[{"key":"A","text":"自力更生；艰苦奋斗"},{"key":"B","text":"让人民来监督政府； 自我革命"},{"key":"C","text":"实现四个现代化和实现中华民族伟大复兴"},{"key":"D","text":"以经济建设为中心；改革开放"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0265","subject":"习概","chapter":"单选题","type":"single","stem":"坚持和加强党的全面领导，坚持党要管党、全面从严治党，以（ ）为主线。","options":[{"key":"A","text":"加强党的长期执政能力建设、先进性和纯洁性建设"},{"key":"B","text":"党的政治建设"},{"key":"C","text":"坚定理想信念宗旨"},{"key":"D","text":"调动全党积极性、主动性、创造性"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0266","subject":"习概","chapter":"单选题","type":"single","stem":"(    )就是要坚定理想信念宗旨， 自觉抵御各种腐朽思想侵蚀，提高政治免疫力，清除一切侵蚀党的健康肌体的病毒。","options":[{"key":"A","text":"自我净化"},{"key":"B","text":"自我完善"},{"key":"C","text":"自我革新"},{"key":"D","text":"自我提高"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0267","subject":"习概","chapter":"单选题","type":"single","stem":"习近平在强调坚持“第一个结合 ”的基础上，明确提出把（    ）相结合的重大命题。","options":[{"key":"A","text":"马克思主义基本原理同中国具体实际"},{"key":"B","text":"马克思主义基本原理同中华优秀传统文化"},{"key":"C","text":"中华优秀传统文化同世界文明成果"},{"key":"D","text":"科学社会主义同中国传统文化"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0268","subject":"习概","chapter":"单选题","type":"single","stem":"习近平新时代中国特色社会主义思想回答了新时代（    ）、建设什么样的社会主义现代化强国、怎样建设社会主义现代化强国、建设什么样的长期执政的马克思主义政党、怎样建设长期执政的马克思主义政党的重大时代课题。","options":[{"key":"A","text":"坚持和发展什么样的中国特色社会主义、怎样坚持和发展中国特色社会主义"},{"key":"B","text":"什么是社会主义、怎样建设社会主义"},{"key":"C","text":"建设什么样的党、怎样建设党"},{"key":"D","text":"实现什么样的发展、怎样发展"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0269","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义制度的最大优势是（    ）。","options":[{"key":"A","text":"人民当家作主"},{"key":"B","text":"民主集中制"},{"key":"C","text":"全面依法治国"},{"key":"D","text":"中国共产党领导"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0270","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是最高政治领导力量。","options":[{"key":"A","text":"全国人民代表大会"},{"key":"B","text":"中央军事委员会"},{"key":"C","text":"中国共产党"},{"key":"D","text":"中国人民政治协商会议"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0271","subject":"习概","chapter":"单选题","type":"single","stem":"作风问题的核心是（    ）的关系问题。","options":[{"key":"A","text":"党同人民群众"},{"key":"B","text":"党和政府"},{"key":"C","text":"党员和干部"},{"key":"D","text":"上级和下级"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0272","subject":"习概","chapter":"单选题","type":"single","stem":"共建“（    ）”是对中国与世界实现开放共赢路径的顶层设计，是推动构建人类命运共同体的实践平台。","options":[{"key":"A","text":"一带一路"},{"key":"B","text":"人类命运共同体"},{"key":"C","text":"自由贸易区"},{"key":"D","text":"开放型世界经济"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0273","subject":"习概","chapter":"单选题","type":"single","stem":"必须坚持和完善社会主义基本经济制度，使市场在资源配置中起(    )作用，更好发挥政府作用。","options":[{"key":"A","text":"基础性"},{"key":"B","text":"主导性"},{"key":"C","text":"辅助性"},{"key":"D","text":"决定性"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0274","subject":"习概","chapter":"单选题","type":"single","stem":"“两个确立 ”是确立习近平同志党中央的核心、全党的核心地位，确立（   ）。","options":[{"key":"A","text":"中国特色社会主义制度的根本地位"},{"key":"B","text":"马克思主义在意识形态领域的指导地位"},{"key":"C","text":"习近平新时代中国特色社会主义思想的指导地位"},{"key":"D","text":"党的全面领导制度的统领地位"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0275","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是马克思主义中国化的最新成果，是中国特色社会主义理论体系的重要组成部分。","options":[{"key":"A","text":"科学发展观"},{"key":"B","text":"习近平新时代中国特色社会主义思想"},{"key":"C","text":"“三个代表 ”重要思想"},{"key":"D","text":"社会主义核心价值体系"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0276","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义是（    ）和（    ）的选择。","options":[{"key":"A","text":"历史；人民"},{"key":"B","text":"时代；人民"},{"key":"C","text":"实践；群众"},{"key":"D","text":"历史；实践"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0277","subject":"习概","chapter":"单选题","type":"single","stem":"党的基本路线是国家的（    ）、人民的（    ）。","options":[{"key":"A","text":"幸福线；生命线"},{"key":"B","text":"根本线；保障线"},{"key":"C","text":"政治线；民生线"},{"key":"D","text":"生命线；幸福线"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0278","subject":"习概","chapter":"单选题","type":"single","stem":"“ 四个全面 ”战略布局是（    ）、全面依法治国、全面建成小康社会、全面从严治党。","options":[{"key":"A","text":"全面扩大开放"},{"key":"B","text":"全面协调发展"},{"key":"C","text":"全面深化改革"},{"key":"D","text":"全面繁荣文化"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0279","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义取得举世瞩目的伟大成就，靠的就是（   ）、英勇斗争。","options":[{"key":"A","text":"艰苦奋斗"},{"key":"B","text":"敢于担当"},{"key":"C","text":"改革开放"},{"key":"D","text":"自力更生"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0280","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义制度包括（    ）、基本制度、重要制度以及各方面体制机制。","options":[{"key":"A","text":"根本制度"},{"key":"B","text":"具体制度"},{"key":"C","text":"基本经济制度"},{"key":"D","text":"法律法规体系"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0281","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）源远流长、博大精深，是中华民族独特的精神标识，是当代中国文化的根基，是维系全世界华人的精神纽带。","options":[{"key":"A","text":"中华优秀传统文化"},{"key":"B","text":"中华民族精神"},{"key":"C","text":"中华传统美德"},{"key":"D","text":"中华文明"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0282","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是中华民族近代以来最伟大的梦想。","options":[{"key":"A","text":"全面建成小康社会"},{"key":"B","text":"实现社会主义现代化"},{"key":"C","text":"实现中华民族伟大复兴"},{"key":"D","text":"建成社会主义现代化强国"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0283","subject":"习概","chapter":"单选题","type":"single","stem":"实现中华民族伟大复兴的中国梦，就是要实现（    ）、（    ）、人民幸福。","options":[{"key":"A","text":"民族振兴；社会和谐"},{"key":"B","text":"国家富强；民族振兴"},{"key":"C","text":"国家强盛；民族复兴"},{"key":"D","text":"经济发展；民族振兴"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0284","subject":"习概","chapter":"单选题","type":"single","stem":"从现在起，中国共产党的中心任务，就是团结带领全国各族人民全面建成社会主义现代化强国、实现（    ） 目标，以中国式现代化全面推进中华民族伟大复兴。","options":[{"key":"A","text":"第二个百年奋斗"},{"key":"B","text":"第一个百年奋斗"},{"key":"C","text":"社会主义现代化"},{"key":"D","text":"共同富裕"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0285","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是全面建设社会主义现代化国家的主心骨和领航者。","options":[{"key":"A","text":"人民群众"},{"key":"B","text":"人民政府"},{"key":"C","text":"各民主党派"},{"key":"D","text":"中国共产党"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0286","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）直接关系中国式现代化的根本方向、前途命运、最终成败。","options":[{"key":"A","text":"人民立场"},{"key":"B","text":"改革开放"},{"key":"C","text":"党的领导"},{"key":"D","text":"制度优势"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0287","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是坚持和发展中国特色社会主义的必由之路，（    ）是实现中华民族伟大复兴的必由之路。","options":[{"key":"A","text":"改革开放；坚持党的全面领导"},{"key":"B","text":"坚持党的全面领导；中国特色社会主义"},{"key":"C","text":"中国特色社会主义；坚持党的全面领导"},{"key":"D","text":"坚持党的全面领导；改革开放"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0288","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是实现中华民族伟大复兴的根本保证。","options":[{"key":"A","text":"中国共产党领导"},{"key":"B","text":"人民的支持"},{"key":"C","text":"改革开放"},{"key":"D","text":"制度优势"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0289","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是我国最高政治领导力量，党的领导制度在我国国家政治制度体系中居于统领地位。","options":[{"key":"A","text":"全国人民代表大会"},{"key":"B","text":"党中央"},{"key":"C","text":"中央人民政府"},{"key":"D","text":"中国共产党"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0290","subject":"习概","chapter":"单选题","type":"single","stem":"党的领导必须是（    ）、（    ）、整体的，必须体现到经济建设、政治建设、文化建设、社会建设、生态文明建设等各方面。","options":[{"key":"A","text":"统一的；集中的"},{"key":"B","text":"坚强的；有力的"},{"key":"C","text":"全面的；系统的"},{"key":"D","text":"直接的；具体的"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0291","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是我们党始终坚持的根本工作方法。","options":[{"key":"A","text":"实事求是"},{"key":"B","text":"群众路线"},{"key":"C","text":"调查研究"},{"key":"D","text":"民主集中制"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0292","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是中国共产党的根本政治立场，是马克思主义政党区别于其他政党的显著标志。","options":[{"key":"A","text":"人民立场"},{"key":"B","text":"阶级立场"},{"key":"C","text":"群众观点"},{"key":"D","text":"为人民服务"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0293","subject":"习概","chapter":"单选题","type":"single","stem":"人民对美好生活的向往就是中国共产党的（    ）。","options":[{"key":"A","text":"根本宗旨"},{"key":"B","text":"初心使命"},{"key":"C","text":"执政理念"},{"key":"D","text":"奋斗目标"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0294","subject":"习概","chapter":"单选题","type":"single","stem":"（    ），（    ），是中国共产党人的初心和使命。","options":[{"key":"A","text":"为中华民族谋复兴；为世界谋大同"},{"key":"B","text":"全心全意为人民服务；为社会主义奋斗"},{"key":"C","text":"为中国人民谋幸福；为中华民族谋复兴"},{"key":"D","text":"为中国人民谋幸福；为人类谋进步"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0295","subject":"习概","chapter":"单选题","type":"single","stem":"把人民对美好生活的向往作为奋斗目标，从根本上回答了“（    ）”的问题。这是一个根本问题。党的全部奋斗史，就是一部为了人民、依靠人民的历史。","options":[{"key":"A","text":"依靠谁"},{"key":"B","text":"为了谁"},{"key":"C","text":"我是谁"},{"key":"D","text":"怎么做"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0296","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是当代中国最显著的特征、最壮丽的气象。","options":[{"key":"A","text":"改革开放"},{"key":"B","text":"高质量发展"},{"key":"C","text":"中国式现代化"},{"key":"D","text":"共同富裕"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0297","subject":"习概","chapter":"单选题","type":"single","stem":"只有社会主义才能救中国，只有（    ）才能发展中国、发展社会主义、发展马克思主义。","options":[{"key":"A","text":"市场经济"},{"key":"B","text":"科技创新"},{"key":"C","text":"党的领导"},{"key":"D","text":"改革开放"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0298","subject":"习概","chapter":"单选题","type":"single","stem":"坚持和完善社会主义基本经济制度，充分发挥市场在资源配置中的 (    )作用，更好发挥政府作用。","options":[{"key":"A","text":"基础性"},{"key":"B","text":"主导性"},{"key":"C","text":"决定性"},{"key":"D","text":"调节性"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0299","subject":"习概","chapter":"单选题","type":"single","stem":"坚持和完善繁荣发展社会主义先进文化的制度，确立和坚持（    ）在意识形态领域指导地位的根本制度。","options":[{"key":"A","text":"社会主义核心价值观"},{"key":"B","text":"马克思主义"},{"key":"C","text":"中国特色社会主义理论体系"},{"key":"D","text":"习近平新时代中国特色社会主义思想"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0300","subject":"习概","chapter":"单选题","type":"single","stem":"“（    ）”建设是党的十八大以来我国扩大对外开放的重大战略举措。","options":[{"key":"A","text":"一带一路"},{"key":"B","text":"自贸试验区"},{"key":"C","text":"粤港澳大湾区"},{"key":"D","text":"自由贸易港"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0301","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是全面建设社会主义现代化国家的首要任务。","options":[{"key":"A","text":"全面深化改革"},{"key":"B","text":"扩大对外开放"},{"key":"C","text":"科技自立自强"},{"key":"D","text":"高质量发展"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0302","subject":"习概","chapter":"单选题","type":"single","stem":"贯彻（    ）是新时代我国发展壮大的必由之路。","options":[{"key":"A","text":"新发展格局"},{"key":"B","text":"供给侧结构性改革"},{"key":"C","text":"新发展理念"},{"key":"D","text":"扩大内需战略"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0303","subject":"习概","chapter":"单选题","type":"single","stem":"公有制经济和（    ）都是社会主义市场经济的重要组成部分，都是我国经济社会发展的重要基础。","options":[{"key":"A","text":"集体经济"},{"key":"B","text":"非公有制经济"},{"key":"C","text":"外资经济"},{"key":"D","text":"个体经济"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0304","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是中国特色社会主义的重要物质基础和政治基础，是我们党执政兴国的重要支柱和依靠力量。","options":[{"key":"A","text":"国有企业"},{"key":"B","text":"民营经济"},{"key":"C","text":"公有制经济"},{"key":"D","text":"国有资本"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0305","subject":"习概","chapter":"单选题","type":"single","stem":"我们确立了（    ）、（    ）并存的分配制度，形成了我国的基本分配制度。","options":[{"key":"A","text":"按需分配为主体；多种分配方式"},{"key":"B","text":"按生产要素分配为主体；按劳分配"},{"key":"C","text":"按劳分配；按资分配"},{"key":"D","text":"按劳分配为主体；多种分配方式"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0306","subject":"习概","chapter":"单选题","type":"single","stem":"使市场在资源配置中起（    ）作用，更好地发挥（    ）作用，这是我们党对中国特色社会主义建设规律认识的一个新突破。","options":[{"key":"A","text":"基础性；市场"},{"key":"B","text":"主导性；政府"},{"key":"C","text":"决定性；政府"},{"key":"D","text":"决定性；市场"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0307","subject":"习概","chapter":"单选题","type":"single","stem":"构建以（    ）为主体、（    ）相互促进的新发展格局，是推动高质量发展的战略基点，是关系我国发展全局的重大战略任务。","options":[{"key":"A","text":"国际大循环；国内国际双循环"},{"key":"B","text":"国内大循环；国内国际双循环"},{"key":"C","text":"国内大循环；国际大循环"},{"key":"D","text":"国内国际双循环；国内大循环"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0308","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是党和国家治理经济的重要方式，其主要任务是保持经济总量平衡，促进重大经济结构协调和生产力布局优化。","options":[{"key":"A","text":"宏观调控"},{"key":"B","text":"微观规制"},{"key":"C","text":"市场监管"},{"key":"D","text":"计划管理"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0309","subject":"习概","chapter":"单选题","type":"single","stem":"教育、（    ）、人才是全面建设社会主义现代化国家的基础性、战略性支撑。","options":[{"key":"A","text":"创新"},{"key":"B","text":"文化"},{"key":"C","text":"制度"},{"key":"D","text":"科技"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0310","subject":"习概","chapter":"单选题","type":"single","stem":"人才强国战略，就是要牢固树立人才资源是（    ）的理念。","options":[{"key":"A","text":"第一动力"},{"key":"B","text":"第一生产力"},{"key":"C","text":"第一资源"},{"key":"D","text":"战略资源"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0311","subject":"习概","chapter":"单选题","type":"single","stem":"创新驱动发展战略，就是要坚持创新是（    ），把创新驱动落实到现代化建设整个进程和各个方面。","options":[{"key":"A","text":"第一资源"},{"key":"B","text":"第一动力"},{"key":"C","text":"第一生产力"},{"key":"D","text":"核心要素"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0312","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是国之大计、党之大计。","options":[{"key":"A","text":"教育"},{"key":"B","text":"科技"},{"key":"C","text":"人才"},{"key":"D","text":"创新"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0313","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是国之利器，要加快实现高水平科技自立自强。","options":[{"key":"A","text":"教育"},{"key":"B","text":"人才"},{"key":"C","text":"创新"},{"key":"D","text":"科技"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0314","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是实现民族振兴、赢得国际竞争主动的战略资源。","options":[{"key":"A","text":"科技"},{"key":"B","text":"教育"},{"key":"C","text":"人才"},{"key":"D","text":"创新"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0315","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是社会主义民主政治的本质属性，是最广泛、最真实、最管用的民主。","options":[{"key":"A","text":"人民当家作主"},{"key":"B","text":"全过程人民民主"},{"key":"C","text":"协商民主"},{"key":"D","text":"人民代表大会制度"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0316","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义政治制度是由根本政治制度、（    ）、重要政治制度等组成的制度体系。","options":[{"key":"A","text":"基本政治制度"},{"key":"B","text":"具体政治制度"},{"key":"C","text":"基层民主制度"},{"key":"D","text":"民族区域自治制度"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0317","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是坚持党的领导、人民当家作主、依法治国有机统一的根本政治制度安排。","options":[{"key":"A","text":"中国共产党领导的多党合作和政治协商制度"},{"key":"B","text":"民族区域自治制度"},{"key":"C","text":"基层群众自治制度"},{"key":"D","text":"人民代表大会制度"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0318","subject":"习概","chapter":"单选题","type":"single","stem":"全过程人民民主是全链条、（    ）、全覆盖的民主。","options":[{"key":"A","text":"全过程"},{"key":"B","text":"全领域"},{"key":"C","text":"全方位"},{"key":"D","text":"全员参与"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0319","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是中国社会主义民主政治中独特的、独有的、独到的民主形式。","options":[{"key":"A","text":"选举民主"},{"key":"B","text":"协商民主"},{"key":"C","text":"基层民主"},{"key":"D","text":"直接民主"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0320","subject":"习概","chapter":"单选题","type":"single","stem":"全面依法治国，必须始终坚持正确方向，坚定不移走（    ）道路。","options":[{"key":"A","text":"中国特色社会主义法治"},{"key":"B","text":"中国特色社会主义民主"},{"key":"C","text":"独立自主的法治"},{"key":"D","text":"社会主义法治"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0321","subject":"习概","chapter":"单选题","type":"single","stem":"中国特色社会主义法治道路的核心要义，就是要坚持党的领导，(    ),贯彻中国特色社会主义法治理论。","options":[{"key":"A","text":"坚持人民主体地位"},{"key":"B","text":"坚持依法治国"},{"key":"C","text":"坚持公平正义"},{"key":"D","text":"坚持中国特色社会主义制度"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0322","subject":"习概","chapter":"单选题","type":"single","stem":"坚持依法治国首先要坚持（    ），坚持依法执政首先要坚持依宪执政。","options":[{"key":"A","text":"依法执政"},{"key":"B","text":"依法行政"},{"key":"C","text":"依宪治国"},{"key":"D","text":"依规治党"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0323","subject":"习概","chapter":"单选题","type":"single","stem":"全面推进依法治国总目标是（    ）、建设社会主义法治国家。","options":[{"key":"A","text":"建设社会主义法治政府"},{"key":"B","text":"建设中国特色社会主义法治体系"},{"key":"C","text":"完善中国特色社会主义法律体系"},{"key":"D","text":"推进国家治理体系和治理能力现代化"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0324","subject":"习概","chapter":"单选题","type":"single","stem":"要围绕法治中国建设的总体目标，全面推进科学立法、严格执法、公正司法、全民守法，推动在（    ）上全面建设社会主义现代化国家。","options":[{"key":"A","text":"法治轨道"},{"key":"B","text":"制度轨道"},{"key":"C","text":"正确方向"},{"key":"D","text":"法治道路"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0325","subject":"习概","chapter":"单选题","type":"single","stem":"全面推进依法治国的总抓手是（    ）。","options":[{"key":"A","text":"全面加强法治政府建设"},{"key":"B","text":"深化司法体制改革"},{"key":"C","text":"推进全民守法"},{"key":"D","text":"建设中国特色社会主义法治体系"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0326","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是一个国家、一个民族的灵魂。","options":[{"key":"A","text":"精神"},{"key":"B","text":"价值观"},{"key":"C","text":"文化"},{"key":"D","text":"意识形态"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0327","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是更基础、更广泛、更深厚的自信，是一个国家、一个民族发展中最基本、最深沉、最持久的力量。","options":[{"key":"A","text":"道路自信"},{"key":"B","text":"文化自信"},{"key":"C","text":"理论自信"},{"key":"D","text":"制度自信"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0328","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是推动社会主义文化繁荣兴盛的唯一正确道路。","options":[{"key":"A","text":"中国特色社会主义文化发展道路"},{"key":"B","text":"中国特色社会主义文化道路"},{"key":"C","text":"社会主义文化大发展大繁荣道路"},{"key":"D","text":"文化创新道路"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0329","subject":"习概","chapter":"单选题","type":"single","stem":"（    ），（    ），是繁荣发展社会主义文化的重要方针。","options":[{"key":"A","text":"为人民服务；为社会主义服务"},{"key":"B","text":"古为今用；洋为中用"},{"key":"C","text":"推陈出新；革故鼎新"},{"key":"D","text":"百花齐放；百家争鸣"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0330","subject":"习概","chapter":"单选题","type":"single","stem":"习近平强调：“意识形态工作是为国家（    ）、为民族（    ）的工作。","options":[{"key":"A","text":"立魂；立心"},{"key":"B","text":"立心；立本"},{"key":"C","text":"立心；立魂"},{"key":"D","text":"立德；立魂"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0331","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是我们立党立国、兴党兴国的根本指导思想。","options":[{"key":"A","text":"习近平新时代中国特色社会主义思想"},{"key":"B","text":"马克思主义"},{"key":"C","text":"中国特色社会主义理论体系"},{"key":"D","text":"科学社会主义"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0332","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是意识形态工作的主阵地、主战场、最前沿。","options":[{"key":"A","text":"互联网"},{"key":"B","text":"传统媒体"},{"key":"C","text":"高等学校"},{"key":"D","text":"宣传文化部门"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0333","subject":"习概","chapter":"单选题","type":"single","stem":"中华文明的突出特性是连续性、（    ）、（    ）、包容性、和平性。","options":[{"key":"A","text":"统一性；创新性"},{"key":"B","text":"多样性；统一性"},{"key":"C","text":"创新性；开放性"},{"key":"D","text":"创新性；统一性"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0334","subject":"习概","chapter":"单选题","type":"single","stem":"习近平指出，（    ）是我们党的根本执政理念，让人民生活幸福是“ 国之大者 ”。","options":[{"key":"A","text":"为人民服务"},{"key":"B","text":"立党为公、执政为民"},{"key":"C","text":"以人民为中心"},{"key":"D","text":"人民至上"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0335","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是人民幸福之基，事关人民的生存生活生计，事关民心所向。","options":[{"key":"A","text":"就业"},{"key":"B","text":"民生"},{"key":"C","text":"教育"},{"key":"D","text":"社会保障"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0336","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是社会主义生产的根本目的。","options":[{"key":"A","text":"增进民生福祉"},{"key":"B","text":"实现共同富裕"},{"key":"C","text":"促进人的全面发展"},{"key":"D","text":"满足人民需要"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0337","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是民生之源，是改善民生、实现发展成果由人民共享最重要最直接的方式。","options":[{"key":"A","text":"就业"},{"key":"B","text":"社会保障"},{"key":"C","text":"基本公共服务"},{"key":"D","text":"收入分配"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0338","subject":"习概","chapter":"单选题","type":"single","stem":"习近平指出：“(    ) 是最大的民生工程、民心工程、根基工程，必须抓紧抓实抓好。”","options":[{"key":"A","text":"教育"},{"key":"B","text":"社会保障"},{"key":"C","text":"就业"},{"key":"D","text":"住房保障"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0339","subject":"习概","chapter":"单选题","type":"single","stem":"健全共建、（    ）、（    ）的社会治理制度，提升社会治理效能。","options":[{"key":"A","text":"共享；共治"},{"key":"B","text":"共治；共享"},{"key":"C","text":"共享；共建"},{"key":"D","text":"共治；共建"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0340","subject":"习概","chapter":"单选题","type":"single","stem":"习近平指出：“绿色发展，就其要义来讲，是要解决好（    ）和谐共生问题。”","options":[{"key":"A","text":"人与自然"},{"key":"B","text":"人与社会"},{"key":"C","text":"经济发展与环境保护"},{"key":"D","text":"生产与生活"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0341","subject":"习概","chapter":"单选题","type":"single","stem":"生态文明建设是关系中华民族永续发展的根本大计。建设（    ），是全面建设社会主义现代化国家的重要目标。","options":[{"key":"A","text":"生态文明"},{"key":"B","text":"绿色中国"},{"key":"C","text":"生态强国"},{"key":"D","text":"美丽中国"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0342","subject":"习概","chapter":"单选题","type":"single","stem":"党的十八大以来，以习近平同志为核心的党中央坚持（    ）的理念，把生态文明建设摆在全局工作的突出位置。","options":[{"key":"A","text":"人与自然和谐共生"},{"key":"B","text":"保护优先、 自然恢复为主"},{"key":"C","text":"绿水青山就是金山银山"},{"key":"D","text":"绿色发展"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0343","subject":"习概","chapter":"单选题","type":"single","stem":"建设美丽中国，要从我国国情和生态文明建设的实际出发，加快形成(    )的生产方式和生活方式。","options":[{"key":"A","text":"低碳"},{"key":"B","text":"绿色"},{"key":"C","text":"节约"},{"key":"D","text":"循环"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0344","subject":"习概","chapter":"单选题","type":"single","stem":"（    ）是民族复兴的根基，社会稳定是国家强盛的前提。必须坚定不移贯彻总体国家安全观。","options":[{"key":"A","text":"国家安全"},{"key":"B","text":"经济发展"},{"key":"C","text":"政治安全"},{"key":"D","text":"社会安全"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0345","subject":"习概","chapter":"单选题","type":"single","stem":"党的十八大以来，以习近平同志为核心的党中央创造性提出并发展 (    ),坚持统筹发展和安全，加快构建统筹各领域安全的新安全格局。","options":[{"key":"A","text":"新安全观"},{"key":"B","text":"共同安全观"},{"key":"C","text":"全球安全倡议"},{"key":"D","text":"总体国家安全观"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0346","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观以（    ）为根本，坚持把政治安全放在首要位置。","options":[{"key":"A","text":"人民安全"},{"key":"B","text":"经济安全"},{"key":"C","text":"政治安全"},{"key":"D","text":"军事安全"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0347","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观的关键是“总体 ”，强调“（    ）”理念。","options":[{"key":"A","text":"综合安全"},{"key":"B","text":"大安全"},{"key":"C","text":"共同安全"},{"key":"D","text":"整体安全"}],"answer":["B"],"analysis":"","tags":[]},
+    {"id":"xg-0348","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观以（    ）为宗旨，坚持国家安全一切为了人民、一切依靠人民。","options":[{"key":"A","text":"人民安全"},{"key":"B","text":"政治安全"},{"key":"C","text":"国家利益"},{"key":"D","text":"社会安全"}],"answer":["A"],"analysis":"","tags":[]},
+    {"id":"xg-0349","subject":"习概","chapter":"单选题","type":"single","stem":"总体国家安全观以促进（    ）为依托，推动树立共同、综合、合作、可持续的全球安全观。","options":[{"key":"A","text":"共同安全"},{"key":"B","text":"周边安全"},{"key":"C","text":"全球治理"},{"key":"D","text":"国际安全"}],"answer":["D"],"analysis":"","tags":[]},
+    {"id":"xg-0350","subject":"习概","chapter":"单选题","type":"single","stem":"新时代的强军目标是建设一支听党指挥、（    ）、（    ）的人民军队。","options":[{"key":"A","text":"作风优良；能打胜仗"},{"key":"B","text":"能打胜仗；纪律严明"},{"key":"C","text":"能打胜仗；作风优良"},{"key":"D","text":"作风优良；纪律严明"}],"answer":["C"],"analysis":"","tags":[]},
+    {"id":"xg-0351","subject":"习概","chapter":"多选题","type":"multiple","stem":"习近平新时代中国特色社会主义思想创立的时代背景是（  ）。","options":[{"key":"A","text":"世界百年未有之大变局加速演进"},{"key":"B","text":"新时代中国正处于中华民族伟大复兴的关键时期"},{"key":"C","text":"我国经济高速度发展"},{"key":"D","text":"中国成为世界领导角色"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0352","subject":"习概","chapter":"多选题","type":"multiple","stem":"新时代中国正处于中华民族伟大复兴的关键时期，因为（  ）。","options":[{"key":"A","text":"我国发展站在了新的历史起点上"},{"key":"B","text":"改革面临着许多前所未有的困难和挑战，处于攻坚克难的关键时期"},{"key":"C","text":"新时代的中国发生新的历史性变革"},{"key":"D","text":"中国式现代化全面推进拓展"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0353","subject":"习概","chapter":"多选题","type":"multiple","stem":"习近平总书记为习近平新时代中国特色社会主义思想的创立发挥了决定性作用，（  ）。","options":[{"key":"A","text":"坚定的政治信仰和朴素的人民情怀，为这一思想注入了强大精神基因"},{"key":"B","text":"丰富的文化积淀和良好的哲学素养，为这一思想奠定了深厚的理论底蕴"},{"key":"C","text":"艰苦磨练和扎实的从政历练，为这一思想积累了充分的实践养分"},{"key":"D","text":"非凡的政治胆略和高超的政治智慧，为这一思想开辟了宽阔视野"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0354","subject":"习概","chapter":"多选题","type":"multiple","stem":"习近平新时代中国特色社会主义思想回答了（ ）重大时代课题。","options":[{"key":"A","text":"新时代坚持和发展什么样的中国特色社会主义、怎样坚持和发展中国特色社会主义"},{"key":"B","text":"建设什么样的社会主义现代化强国、怎样建设社会主义现代化强国"},{"key":"C","text":"建设什么样的长期执政的马克思主义政党、怎样建设长期执政的马克思主义政党"},{"key":"D","text":"建设什么美好的世界，怎样建设美好世界"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0355","subject":"习概","chapter":"多选题","type":"multiple","stem":"习近平新时代中国特色社会主义思想的主要内容包括（  ）。","options":[{"key":"A","text":"“六个必须坚持 ”"},{"key":"B","text":"“十个明确 ”"},{"key":"C","text":"“十四个坚持 ”"},{"key":"D","text":"“十三个方面成就 ”"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0356","subject":"习概","chapter":"多选题","type":"multiple","stem":"“十四个坚持 ”的基本方略，（  ）。","options":[{"key":"A","text":"涵盖坚持党的领导和“五位一体 ”总体布局、“ 四个全面 ”战略布局"},{"key":"B","text":"涵盖国防和军队建设、维护国家安全、对外战略"},{"key":"C","text":"是对党的治国理政重大方针政策的最新概括"},{"key":"D","text":"是实现“两个一百年 ”奋斗目标、实现中华民族伟大复兴中国梦的“路线图 ”和“方法论 ”。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0357","subject":"习概","chapter":"多选题","type":"multiple","stem":"在“一国两制 ”之下，作为直辖于中央人民政府的香港、澳门特别行政区，享有高度自治权，包括（   ）。","options":[{"key":"A","text":"行政管理权"},{"key":"B","text":"立法权"},{"key":"C","text":"独立的司法权和终审权"},{"key":"D","text":"外交权"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0358","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持把马克思主义基本原理同（   ）相结合，用马克思主义观察时代、把握时代、引领时代，继续发展当代中国马克思主义、21世纪马克思主义。","options":[{"key":"A","text":"中国具体实际相结合"},{"key":"B","text":"中华优秀传统文化"},{"key":"C","text":"中国精神"},{"key":"D","text":"民族特色"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0359","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义事业总体布局是“五位一体 ”、战略布局是“ 四个全面 ”，强调坚定（   ）。","options":[{"key":"A","text":"道路自信"},{"key":"B","text":"理论自信"},{"key":"C","text":"制度自信"},{"key":"D","text":"文化自信"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0360","subject":"习概","chapter":"多选题","type":"multiple","stem":"“一国两制 ”（  ）。","options":[{"key":"A","text":"是中国特色社会主义的伟大创举"},{"key":"B","text":"是中国特色社会主义制度创新的重要成果"},{"key":"C","text":"是中国共产党领导人民实现祖国和平统一的伟大构想"},{"key":"D","text":"为国际社会解决类似问题提供了新思路新方案"},{"key":"E","text":"包含了中华文化中的和合理念，体现了尊重差异、求同存异的思维方式"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0361","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义坚持科学社会主义基本原则，并赋予其鲜明的中国特色,包括（ ）。","options":[{"key":"A","text":"坚持人民代表大会制度的根本政治制度"},{"key":"B","text":"中国共产党领导的多党合作和政治协商制度"},{"key":"C","text":"坚持公有制为主体多种所有制经济共同发展"},{"key":"D","text":"坚持按劳分配为主体多种分配方式并存"},{"key":"E","text":"坚持社会主义市场经济体制"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0362","subject":"习概","chapter":"多选题","type":"multiple","stem":"改革开放以来，我们取得一切成绩和进步的根本原因，就是(   ).","options":[{"key":"A","text":"开辟了中国特色社会主义道路"},{"key":"B","text":"形成了中国特色社会主义理论体系"},{"key":"C","text":"确立了中国特色社会主义制度"},{"key":"D","text":"发展了中国特色社会主义文化。"},{"key":"E","text":"建设社会主义生态文明"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0363","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义制度的根本制度有（  ）。","options":[{"key":"A","text":"党的领导制度"},{"key":"B","text":"人民代表大会制度"},{"key":"C","text":"坚持马克思主义在意识形态领域指导地位的根本制度"},{"key":"D","text":"基层群众自治制度"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0364","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义进入了新时代的判断，是（ ）。","options":[{"key":"A","text":"基于我国发展进入新阶段的伟大成就"},{"key":"B","text":"基于社会主要矛盾发生新变化"},{"key":"C","text":"基于党的新的奋斗目标"},{"key":"D","text":"基于我国面临新的国际环境。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0365","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义新时代，（   ）。","options":[{"key":"A","text":"是承前启后、继往开来，在新的历史条件下继续夺取中国特色社会主义伟大胜利的时代。"},{"key":"B","text":"是决胜全面建成小康社会、进而全面建设社会主义现代化强国的时代。"},{"key":"C","text":"是全国各族人民团结奋斗、不断创造美好生活、逐步实现全体人民共同富裕的时代."},{"key":"D","text":"全体中华儿女勠力同心、奋力实现中华民族伟大复兴中国梦的时代。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0366","subject":"习概","chapter":"多选题","type":"multiple","stem":"党的十九大概括中国特色社会主义进入新时代的重大意义,这就是：","options":[{"key":"A","text":"意味着中华民族迎来了从站起来、富起来到强起来的伟大飞跃，迎来了中华民族伟大复兴的光明前景"},{"key":"B","text":"意味着科学社会主义在中国焕发出强大生机活力，在世界上高高举起了中国特色社会主义伟大旗帜"},{"key":"C","text":"意味着中国特色社会主义道路、理论、制度、文化不断发展，拓展了发展中国家实现现代化的途径"},{"key":"D","text":"意味着中国即将建成社会主义现代化强国，全体人民过上共同富裕的生活"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0367","subject":"习概","chapter":"多选题","type":"multiple","stem":"对中央全面管治权和特别行政区高度自治权的正确理解是（ ）。","options":[{"key":"A","text":"中央对包括香港、澳门特别行政区在内的所有地方行政区域拥有全面管治权。"},{"key":"B","text":"全面管治权是授权特别行政区高度自治的前提和基础，高度自治权是中央行使全面管治权的体现"},{"key":"C","text":"它们之间是源与流、本与末的关系"},{"key":"D","text":"高度自治不是完全自治,而是中央授予的地方事务管理权"},{"key":"E","text":"中央有权对特别行政区高度自治权行使情况进行监督"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0368","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义制度，（  ）。","options":[{"key":"A","text":"坚持把根本制度、基本制度、重要制度以及各方面体制机制等具体制度有机结合起来"},{"key":"B","text":"坚持把国家层面民主制度同基层民主制度有机结合起来"},{"key":"C","text":"坚持把党的领导、人民当家作主、依法治国有机结合起来"},{"key":"D","text":"既坚持了社会主义的根本性质，又借鉴了古今中外制度建设的有益成果。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0369","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义文化，（  ）。","options":[{"key":"A","text":"是激励全党全国各族人民奋勇前进的强大精神力量"},{"key":"B","text":"它源自于 5000 多年文明历史的中华优秀传统文化"},{"key":"C","text":"熔铸于党领导人民在革命、建设、改革中创造的革命文化和社会主义先进文\n化"},{"key":"D","text":"植根于中国特色社会主义伟大实践"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0370","subject":"习概","chapter":"多选题","type":"multiple","stem":"落实“爱国者治港 ”“爱国者治澳 ”原则,（  ）。","options":[{"key":"A","text":"事关特别行政区的管治权掌握在谁手中"},{"key":"B","text":"事关国家主权、安全、发展利益"},{"key":"C","text":"事关香港、澳门长期繁荣稳定"},{"key":"D","text":"是保证香港、澳门长治久安的必然要求"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0371","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持和发展中国特色社会主义的总任务是（  ）。","options":[{"key":"A","text":"解放和发展社会生产力"},{"key":"B","text":"实现社会主义现代化和中华民族伟大复兴"},{"key":"C","text":"在全面建成小康社会的基础上，分两步走在本世纪中叶建成富强民主文明和\n谐美丽的社会主义现代化强国"},{"key":"D","text":"中国梦是中华民族伟大复兴的形象表达"}],"answer":["B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0372","subject":"习概","chapter":"多选题","type":"multiple","stem":"爱国者的标准是客观的、清晰的，就是（  ）。","options":[{"key":"A","text":"尊重自己民族，诚心诚意拥护祖国恢复行使对香港、澳门的主权，不损害香港、澳门的繁荣和稳定"},{"key":"B","text":"在香港、澳门回归祖国之后，就是要求爱国者必须真心维护国家主权、安全、发展利益"},{"key":"C","text":"尊重和维护宪法和基本法确定的宪制秩序"},{"key":"D","text":"维护香港、澳门的繁荣稳定"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0373","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国梦的实现途径是（ ）。","options":[{"key":"A","text":"坚持中国道路"},{"key":"B","text":"维护世界和平"},{"key":"C","text":"弘扬中国精神"},{"key":"D","text":"凝聚中国力量"}],"answer":["A","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0374","subject":"习概","chapter":"多选题","type":"multiple","stem":"关于中国梦的内涵理解正确的是（ ）。","options":[{"key":"A","text":"核心内容是国家富强、民族振兴、人民幸福"},{"key":"B","text":"中国梦是国家的梦、民族的梦、归根到底是人民的梦"},{"key":"C","text":"国家富强、民族振兴是人民幸福的基础和保障"},{"key":"D","text":"人民幸福是国家富强、民族振兴的根本出发点和落脚点"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0375","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持以（   ）为基础走和平发展道路。","options":[{"key":"A","text":"不冲突不对抗"},{"key":"B","text":"相互尊重"},{"key":"C","text":"人文交流"},{"key":"D","text":"合作共赢"}],"answer":["B","D"],"analysis":"","tags":[]},
+    {"id":"xg-0376","subject":"习概","chapter":"多选题","type":"multiple","stem":"党的十九大报告中提出全面建设社会主义现代化国家的进程分两个阶段来安排(   )。","options":[{"key":"A","text":"第一阶段，从 2017 年到 2037 年在全面建成小康社会的基础上，再奋斗 15年，基本实现社会主义现代化"},{"key":"B","text":"第二个阶段，从 2037 年到本世纪中叶在基本实现现代化的基础上，再奋斗 15年，把我国建成富强民主文明和谐美丽的社会主义现代化强国"},{"key":"C","text":"第一个阶段，从 2020 年到 2035 年，在全面建成小康社会的基础上，再奋斗15 年，基本实现社会主义现代化"},{"key":"D","text":"第二个阶段，从 2035 年到本世纪中叶，在基本实现现代化的基础上，再奋斗15 年，把我国建成富强民主文明和谐美丽的社会主义现代化强国"}],"answer":["C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0377","subject":"习概","chapter":"多选题","type":"multiple","stem":"当今世界正经历百年未有之大变局，具体表现在（  ）。","options":[{"key":"A","text":"世界多极化、经济全球化、社会信息化、文化多样化深入发展"},{"key":"B","text":"世界面临的不稳定性不确定性突出，全球性问题加剧"},{"key":"C","text":"国际力量对比深刻变化"},{"key":"D","text":"新一轮科技革命和产业变革深入发展"},{"key":"E","text":"国际体系和国际秩序深度调整"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0378","subject":"习概","chapter":"多选题","type":"multiple","stem":"（   ），是我们党的初心和使命，是党领导现代化建设的出发点和落脚点，也是新发展理念的“根 ”和“魂。","options":[{"key":"A","text":"为人民谋幸福"},{"key":"B","text":"为人民谋复兴"},{"key":"C","text":"为民族谋复兴"},{"key":"D","text":"为民族谋幸福"}],"answer":["A","C"],"analysis":"","tags":[]},
+    {"id":"xg-0379","subject":"习概","chapter":"多选题","type":"multiple","stem":"从 2020 年到 2035 年，基本实现社会主义现代化的目标要求(   )。","options":[{"key":"A","text":"在经济建设方面，我国经济实力、科技实力将大幅跃升，跻身创新型国家前列"},{"key":"B","text":"在政治建设方面，人民平等参与、平等发展权利得到充分保障，法治国家、法治政府、法治社会基本建成，各方面制度更加完善，国家治理体系和治理能力现代化基本实现"},{"key":"C","text":"在文化建设方面，社会文明程度达到新的高度，国家文化软实力显著增强，中华文化影响更加广泛深入"},{"key":"D","text":"在生态文明建设方面，生态环境根本好转，美丽中国目标基本实现"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0380","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色大国外交建立在正确的（   ）基础之上。","options":[{"key":"A","text":"历史观"},{"key":"B","text":"大局观"},{"key":"C","text":"角色观"},{"key":"D","text":"国际形势"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0381","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面建成了小康社会的重大意义是（   ）。","options":[{"key":"A","text":"意味着中华民族实现千百年来的夙愿"},{"key":"B","text":"表明我国发展和人民生活水平跃上新的大台阶"},{"key":"C","text":"表明我国已经实现了由高速发展向高质量发展转变"},{"key":"D","text":"是实现中华民族伟大复兴征程中的关键一步"}],"answer":["A","B","D"],"analysis":"","tags":[]},
+    {"id":"xg-0382","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国式现代化的特征是（     ）。","options":[{"key":"A","text":"人口规模巨大的现代化"},{"key":"B","text":"全体人民共同发展的现代化"},{"key":"C","text":"物质文明和精神文明相协调的现代化"},{"key":"D","text":"人与自然和谐共生的现代化"},{"key":"E","text":"走和平发展道路的现代化"}],"answer":["A","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0383","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国式现代化（    ）。","options":[{"key":"A","text":"深深植根于中华优秀传统文化"},{"key":"B","text":"体现科学社会主义的先进本质"},{"key":"C","text":"借鉴吸收一切人类优秀文明成果"},{"key":"D","text":"代表人类文明进步的发展方向"},{"key":"E","text":"是一种全新的人类文明形态，但不可复制。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0384","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国式现代化的本质要求是(    )。","options":[{"key":"A","text":"坚持中国共产党领导"},{"key":"B","text":"坚持中国特色社会主义"},{"key":"C","text":"实现高质量发展"},{"key":"D","text":"发展全过程人民民主，"},{"key":"E","text":"实现全体人民共同富裕"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0385","subject":"习概","chapter":"多选题","type":"multiple","stem":"推进中国式现代化需要牢牢把握的重大原则是（  ）。","options":[{"key":"A","text":"坚持和加强党的全面领导"},{"key":"B","text":"坚持中国特色社会主义道路"},{"key":"C","text":"坚持以人民为中心的发展思想"},{"key":"D","text":"坚持深化改革开放"},{"key":"E","text":"坚持发扬斗争精神"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0386","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色大国外交的独特风范表现在（  ）。","options":[{"key":"A","text":"坚持马克思主义立场观点方法,从中华优秀传统文化中汲取智慧"},{"key":"B","text":"坚持爱国主义同国际主义相结合"},{"key":"C","text":"倡导不同社会制度和发展道路相互包容"},{"key":"D","text":"坚持诚信为本，始终恪守政治承诺"},{"key":"E","text":"倡导不同国家、不同民族、不同文明互学互鉴"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0387","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国共产党领导是中国特色社会主义最本质的特征，（  ）。","options":[{"key":"A","text":"这是在近代以来中国历史发展中形成的"},{"key":"B","text":"这是由中国最广大人民根本利益决定的"},{"key":"C","text":"这是实现中华民族伟大复兴历史任务决定的"},{"key":"D","text":"这决定了中国特色社会主义其他特点和特征"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0388","subject":"习概","chapter":"多选题","type":"multiple","stem":"新形势下党执政面临的“ 四大考验 ”包括长期执政考验、 (  )","options":[{"key":"A","text":"改革开放考验"},{"key":"B","text":"市场经济考验"},{"key":"C","text":"外部环境考验"},{"key":"D","text":"管党治党考验"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0389","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面加强党的领导，（  ）。","options":[{"key":"A","text":"使我们有效应对严峻复杂的国际形势和接踵而至的巨大风险挑战"},{"key":"B","text":"有力推进了党和国家各项事业的顺利发展"},{"key":"C","text":"胜利实现了全面建成小康社会的战略目标"},{"key":"D","text":"开启了全面建设社会主义现代化国家新征程。"},{"key":"E","text":"在反腐败、脱贫攻坚等重大斗争中，党的全面领导的优势得到充分彰显"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0390","subject":"习概","chapter":"多选题","type":"multiple","stem":"健全党的全面领导制度，必须（   ）。","options":[{"key":"A","text":"必须完善党在各种组织中发挥领导作用的制度"},{"key":"B","text":"必须完善党协调各方的机制"},{"key":"C","text":"必须完善党领导各项事业的具体制度"},{"key":"D","text":"必须完善人民代表大会制度"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0391","subject":"习概","chapter":"多选题","type":"multiple","stem":"党的领导是做好党和国家各项工作的根本保证，是我国（  ）的根本点，绝对不能有丝毫动摇。","options":[{"key":"A","text":"民族团结"},{"key":"B","text":"社会稳定"},{"key":"C","text":"政治稳定"},{"key":"D","text":"经济发展"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0392","subject":"习概","chapter":"多选题","type":"multiple","stem":"确保党始终总揽全局、协调各方，必须增强政治意识（  ）， 自觉维护党中央权威和集中统一领导， 自觉在思想上政治上行动上同党中央保持高度一致。","options":[{"key":"A","text":"大局意识"},{"key":"B","text":"核心意识"},{"key":"C","text":"中心意识"},{"key":"D","text":"看齐意识"}],"answer":["A","B","D"],"analysis":"","tags":[]},
+    {"id":"xg-0393","subject":"习概","chapter":"多选题","type":"multiple","stem":"党是最高政治领导力量，这是由我国（  ）和（ ）所决定的。","options":[{"key":"A","text":"国家性质"},{"key":"B","text":"国体政体"},{"key":"C","text":"经济基础"},{"key":"D","text":"经济制度"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0394","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持和完善党的领导，是（  ）。","options":[{"key":"A","text":"党和国家的根本所在、命脉所在"},{"key":"B","text":"全国各族人民的利益所在、幸福所在"},{"key":"C","text":"中国特色社会主义最本质的特征"},{"key":"D","text":"中国特色社会主义制度的最大优势"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0395","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国共产党是中国特色社会主义事业的（   ）。","options":[{"key":"A","text":"开拓者"},{"key":"B","text":"推动者"},{"key":"C","text":"引领者"},{"key":"D","text":"发动者"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0396","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面从严治党，关键在严，“关键在严 ”，就是（  ）。","options":[{"key":"A","text":"坚持严字当头，把严的要求贯穿党的建设全过程"},{"key":"B","text":"做到真管真严、敢管敢严、长管长严"},{"key":"C","text":"敢于动真格，不降标准，不图形式，不走过场"},{"key":"D","text":"让一切违纪违规的言行无处遁形"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0397","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持和加强党的全面领导，使党的（   ）显著增强.","options":[{"key":"A","text":"政治领导力"},{"key":"B","text":"思想引领力"},{"key":"C","text":"群众组织力"},{"key":"D","text":"社会号召力"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0398","subject":"习概","chapter":"多选题","type":"multiple","stem":"对\"江山就是人民、人民就是江山\"的理解是（  ）。","options":[{"key":"A","text":"闪耀着历史唯物主义的真理光芒"},{"key":"B","text":"充分说明我国国体政体的人民性"},{"key":"C","text":"人民是我们党的生命之根、执政之基、力量之源"},{"key":"D","text":"这是由我们党的性质、宗旨决定的"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0399","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持人民立场，就要做到（   ）。","options":[{"key":"A","text":"与人民风雨同舟、生死与共"},{"key":"B","text":"始终牢记党的初心和使命"},{"key":"C","text":"始终保持党同人民群众的血肉联系"},{"key":"D","text":"坚持以人民为中心的执政理念"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0400","subject":"习概","chapter":"多选题","type":"multiple","stem":"党依靠人民创造历史伟业，就要做到（  ）。","options":[{"key":"A","text":"尊重人民主体地位"},{"key":"B","text":"尊重人民首创精神"},{"key":"C","text":"激发人民群众的创新创造活力"},{"key":"D","text":"总结、概括人民群众实践中形成的新鲜经验"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0401","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面从严治党是一项管党治党的系统工程，要（  ）。","options":[{"key":"A","text":"坚持内容上全涵盖，党的建设推进到哪里，全面从严治党体系就要构建到哪里"},{"key":"B","text":"坚持对象上全覆盖，面向党的各级组织和全体党员"},{"key":"C","text":"坚持责任上全链条,让每名党员、干部行使应有权利、履行应尽责任"},{"key":"D","text":"坚持制度上全贯通，把制度建设要求体现到全面从严治党全过程"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0402","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持以人民为中心的发展思想，要（  ）。","options":[{"key":"A","text":"坚持和贯彻党的群众路线"},{"key":"B","text":"把以人民为中心的发展思想切实贯穿到党和国家事业各方面"},{"key":"C","text":"推动全体人民共同富裕取得更为明显的实质性进展。"},{"key":"D","text":"总结、概括人民群众实践中形成的新鲜经验"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0403","subject":"习概","chapter":"多选题","type":"multiple","stem":"对党的群众路线的理解，（  ）。","options":[{"key":"A","text":"其内容是一切为了群众，一切依靠群众，从群众中来，到群众中去"},{"key":"B","text":"它是唯物史观关于人民群众是历史创造者的原理在党的工作中的运用"},{"key":"C","text":"它充分体现了以人民为中心的根本政治立场"},{"key":"D","text":"它是我们党永葆青春活力和战斗力的重要传家宝"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0404","subject":"习概","chapter":"多选题","type":"multiple","stem":"新时代党的建设总要求,包括（   ）。","options":[{"key":"A","text":"坚持和加强党的全面领导，坚持党要管党、全面从严治党"},{"key":"B","text":"以加强党的长期执政能力建设、先进性和纯洁性建设为主线"},{"key":"C","text":"以党的政治建设为统领，以坚定理想信念宗旨为根基，全面推进党的各项建设"},{"key":"D","text":"把制度建设贯穿其中，深入推进反腐败斗争"},{"key":"E","text":"把党建设成为人民衷心拥护、勇于自我革命的马克思主义执政党"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0405","subject":"习概","chapter":"多选题","type":"multiple","stem":"扎实推进共同富裕，要把握好（  ）的原则。","options":[{"key":"A","text":"鼓励勤劳创新致富"},{"key":"B","text":"坚持基本经济制度"},{"key":"C","text":"量力而行"},{"key":"D","text":"坚持循序渐进"},{"key":"E","text":"整齐划一"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0406","subject":"习概","chapter":"多选题","type":"multiple","stem":"党依靠人民，从小到大、从弱到强，打败了强大的内外敌人，取得了新民主主义革命胜利，实现了（   ），建立了中华人民共和国。","options":[{"key":"A","text":"人民幸福"},{"key":"B","text":"民族独立"},{"key":"C","text":"人民解放"},{"key":"D","text":"国家富强"}],"answer":["B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0407","subject":"习概","chapter":"多选题","type":"multiple","stem":"党依靠人民，推进（  ）走出一条中国特色社会主义道路。","options":[{"key":"A","text":"改革开放"},{"key":"B","text":"社会主义现代化建设"},{"key":"C","text":"全面建成小康社会"},{"key":"D","text":"社会主义现代化国家"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0408","subject":"习概","chapter":"多选题","type":"multiple","stem":"党依靠人民，推动党和国家事业（ ），推动中国特色社会主义进入新时代。","options":[{"key":"A","text":"经济社会发展"},{"key":"B","text":"人民生活更加富裕"},{"key":"C","text":"发生历史性变革"},{"key":"D","text":"取得历史性成就"}],"answer":["C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0409","subject":"习概","chapter":"多选题","type":"multiple","stem":"以人民为中心是我们党（  ）的生动体现，是全心全意为人民服务的时代彰显。","options":[{"key":"A","text":"立党为公"},{"key":"B","text":"落实群众路线"},{"key":"C","text":"坚持宗旨原则"},{"key":"D","text":"执政为民"}],"answer":["A","D"],"analysis":"","tags":[]},
+    {"id":"xg-0410","subject":"习概","chapter":"多选题","type":"multiple","stem":"以人民为中心的发展思想，不是高高在上的宣传口号，绝对不能只停留在口头上，要全方位贯穿于经济社会发展的各个环节，体现在人民群众（ ）的扎实提升上。","options":[{"key":"A","text":"使命感"},{"key":"B","text":"获得感"},{"key":"C","text":"幸福感"},{"key":"D","text":"安全感"}],"answer":["B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0411","subject":"习概","chapter":"多选题","type":"multiple","stem":"（  ）与（  ）相统一，既是马克思主义的价值追求，也是社会主义的本质要求，更是中国共产党人的奋斗目标。","options":[{"key":"A","text":"促进人的全面发展"},{"key":"B","text":"促进社会稳定"},{"key":"C","text":"促进共同富裕"},{"key":"D","text":"促进经济发展"}],"answer":["A","C"],"analysis":"","tags":[]},
+    {"id":"xg-0412","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持以人民为中心的发展思想，就要在高质量发展中促进共同富裕，做到( )","options":[{"key":"A","text":"发展为了人民"},{"key":"B","text":"发展幸福人民"},{"key":"C","text":"发展依靠人民"},{"key":"D","text":"发展成果由人民共享"}],"answer":["A","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0413","subject":"习概","chapter":"多选题","type":"multiple","stem":"加强作风建设，必须（  ）。","options":[{"key":"A","text":"紧紧围绕保持党同人民群众的血肉联系，增强群众观念和群众感情"},{"key":"B","text":"要锲而不舍落实中央八项规定精神，持续深化纠治“ 四风 ”"},{"key":"C","text":"要弘扬党的光荣传统和优良作风"},{"key":"D","text":"促进党员干部特别是领导干部带头深入调查研究"},{"key":"E","text":"要推进作风建设常态化长效化"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0414","subject":"习概","chapter":"多选题","type":"multiple","stem":"改革开放是坚持和发展中国特色社会主义的必由之路，因为（   ）。","options":[{"key":"A","text":"改革开放为中国特色社会主义开创、发展和完善提供了实践基础"},{"key":"B","text":"改革开放深化了对社会主义建设规律的认识，为坚持和发展中国特色社会主义提供了有力支撑"},{"key":"C","text":"谱写新时代中国特色社会主义的新篇章，依然需要全面深化改革、不断扩大对外开放"},{"key":"D","text":"改革开放已经完成，我国改革任务基本结束，今后主要是扩大对外开放"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0415","subject":"习概","chapter":"多选题","type":"multiple","stem":"党的十一届三中全会来，我国创造了（  ）两大奇迹,极大地改变了中国的面貌。","options":[{"key":"A","text":"经济快速发展"},{"key":"B","text":"社会长期稳定"},{"key":"C","text":"民族团结"},{"key":"D","text":"“新四大发明 ”"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0416","subject":"习概","chapter":"多选题","type":"multiple","stem":"当前，之所以要全面深化改革开放，是因为（   ）。","options":[{"key":"A","text":"发展中不平衡、不协调、不可持续问题依然突出"},{"key":"B","text":"科技创新能力不强"},{"key":"C","text":"产业结构不合理，发展方式依然粗放"},{"key":"D","text":"城乡区域发展差距和居民收入分配差距依然较大"},{"key":"E","text":"形式主义、官僚主义、享乐主义和奢靡之风问题突出"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0417","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面深化改革开放，必须（    ）。","options":[{"key":"A","text":"勇于破除一切不合时宜的观念，深入贯彻新理念新思想新战略"},{"key":"B","text":"勇于打破部门利益、行业利益、本位思想，服从国家整体利益"},{"key":"C","text":"勇于破除根本制度、基本制度障碍，构建系统完备、科学规范、运行有效的制度体系"},{"key":"D","text":"勇于破解我国开放型经济体制建设中的突出问题，积极适应经济全球化新趋势。"}],"answer":["A","B","D"],"analysis":"","tags":[]},
+    {"id":"xg-0418","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面深化改革开放，是一场全面、系统、整体的制度创新，要着眼于建立一整套更完备、更稳定、更管用的制度体系，包括（    ）。","options":[{"key":"A","text":"坚持和完善人民当家作主制度体系"},{"key":"B","text":"完善涉外经济法律和规则体系"},{"key":"C","text":"坚持和完善繁荣发展社会主义先进文化的制度"},{"key":"D","text":"坚持和完善统筹城乡的民生保障制度和共建共治共享的社会治理制度"},{"key":"E","text":"坚持和完善生态文明制度体系"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0419","subject":"习概","chapter":"多选题","type":"multiple","stem":"改革开放要坚守政治原则和底线，不是改弦易张。这里面最核心的是（ ）、 (  ) , 偏离了这一条，那就南辕北辙了。","options":[{"key":"A","text":"坚持和改善人民代表大会制度"},{"key":"B","text":"坚持和改善党的领导"},{"key":"C","text":"坚持和完善中国特色社会主义制度"},{"key":"D","text":"建成社会主义现代化国家"}],"answer":["B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0420","subject":"习概","chapter":"多选题","type":"multiple","stem":"改革开放是有方向、有立场、有原则的，必须（    ）。","options":[{"key":"A","text":"有利于进一步解放思想、进一步解放和发展社会生产力"},{"key":"B","text":"坚持以人民为中心，促进社会公平正义、增进人民福祉"},{"key":"C","text":"坚持和改善党的全面领导、坚持和完善中国特色社会主义制度"},{"key":"D","text":"推进我国社会主义制度自我完善和发展，赋予社会主义新的生机活力"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0421","subject":"习概","chapter":"多选题","type":"multiple","stem":"推进国家治理体系和治理能力现代化，（  ）。","options":[{"key":"A","text":"这是一个国家现代化的重要标志"},{"key":"B","text":"必须坚定中国特色社会主义制度自信"},{"key":"C","text":"必须更好发挥中国特色社会主义制度优势"},{"key":"D","text":"必须把中国特色社会主义制度优势转化为国家治理效能"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0422","subject":"习概","chapter":"多选题","type":"multiple","stem":"下面哪些是全面深化改革开放必须坚持的正确方法。 (   )","options":[{"key":"A","text":"增强全面深化改革的系统性、整体性、协同性"},{"key":"B","text":"加强顶层设计和摸着石头过河相结合"},{"key":"C","text":"统筹改革发展稳定"},{"key":"D","text":"胆子要大，步子要稳"},{"key":"E","text":"凡属重大改革都要于法有据"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0423","subject":"习概","chapter":"多选题","type":"multiple","stem":"改革开放只有进行时、没有完成时，因为（   ）。","options":[{"key":"A","text":"这是社会基本矛盾运动规律的深刻反映"},{"key":"B","text":"这是总结世界社会主义实践经验得出的重要结论"},{"key":"C","text":"这是推进党和人民事业发展的必然要求"},{"key":"D","text":"全面建设社会主义现代化国家，根本动力仍然是改革开放。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0424","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面深化改革要在哪些领域发力。 (  )","options":[{"key":"A","text":"要深化社会主义市场经济体制改革"},{"key":"B","text":"深化人民当家作主制度体系改革"},{"key":"C","text":"深化文化体制改革"},{"key":"D","text":"健全加强党的全面领导、全面从严治党制度"},{"key":"E","text":"深化社会体制改革"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0425","subject":"习概","chapter":"多选题","type":"multiple","stem":"对外开放面临的新形势是（   ）。","options":[{"key":"A","text":"当今世界正在经历百年未有之大变局，新一轮科技革命和产业变革深入发展"},{"key":"B","text":"逆全球化思潮抬头，单边主义、保护主义明显上升"},{"key":"C","text":"局部冲突和动荡频发，全球性问题加剧"},{"key":"D","text":"我国经济发展进入新常态，资源约束日益趋紧，环境承载能力接近上限"},{"key":"E","text":"我国人力资源丰富，市场规模庞大，基础设施比较完善、产业配套齐全"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0426","subject":"习概","chapter":"多选题","type":"multiple","stem":"党的十八大以来，我国全面开放新举措是（  ）。","options":[{"key":"A","text":"推进“一带一路 ”建设"},{"key":"B","text":"推进贸易强国建设"},{"key":"C","text":"积极营造国际一流营商环境"},{"key":"D","text":"优化区域开放布局"},{"key":"E","text":"统筹多双边和区域开放合作"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0427","subject":"习概","chapter":"多选题","type":"multiple","stem":"构建更高水平开放型经济新体制，必须（   ）。","options":[{"key":"A","text":"依托我国超大规模市场优势，以国内大循环吸引全球资源要素，提升贸易投资合作质量和水平。"},{"key":"B","text":"深化贸易投资领域体制机制改革，稳步扩大规则、规制、管理、标准等制度型开放。"},{"key":"C","text":"推动货物贸易优化升级，创新服务贸易发展机制，发展数字贸易，加快建设贸易强国。"},{"key":"D","text":"推动共建“一带一路 ”高质量发展。"},{"key":"E","text":"优化区域开放布局，实施自由贸易试验区提升战略，"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0428","subject":"习概","chapter":"多选题","type":"multiple","stem":"在全面深化改革中，要增强改革的（    ）。","options":[{"key":"A","text":"系统性"},{"key":"B","text":"整体性"},{"key":"C","text":"协同性"},{"key":"D","text":"同一性"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0429","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面深化改革的总目标是（    ）。","options":[{"key":"A","text":"实现两个百年目标"},{"key":"B","text":"实现中国梦"},{"key":"C","text":"完善和发展中国特色社会主义制度"},{"key":"D","text":"推进国家治理体系和治理能力现代化"}],"answer":["C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0430","subject":"习概","chapter":"多选题","type":"multiple","stem":"大力推动构建新发展格局，必须（   ）。","options":[{"key":"A","text":"坚持持问题导向和系统观念"},{"key":"B","text":"着力破除制约加快构建新发展格局的主要矛盾和问题"},{"key":"C","text":"着力发展实体经济"},{"key":"D","text":"着力推动实施扩大内需战略同深化供给侧结构性改革有机结合"},{"key":"E","text":"着力推动产业链供应链优化升级"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0431","subject":"习概","chapter":"多选题","type":"multiple","stem":"构建新发展格局是（  ）。","options":[{"key":"A","text":"把握未来发展主动权的先手棋"},{"key":"B","text":"开放的国内国际双循环，不是封闭的国内单循环"},{"key":"C","text":"以全国统一大市场基础上的国内大循环为主体,不是各地都搞自我小循环"},{"key":"D","text":"事关全局的系统性、深层次变革"},{"key":"E","text":"适应我国发展新阶段要求、塑造国际合作和竞争新优势的必然选择"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0432","subject":"习概","chapter":"多选题","type":"multiple","stem":"社会主义基本经济制度包括（  ）。","options":[{"key":"A","text":"公有制为主体、多种所有制经济共同发展"},{"key":"B","text":"按劳分配为主体、多种分配方式并存"},{"key":"C","text":"社会主义市场经济体制"},{"key":"D","text":"人民代表大会制度"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0433","subject":"习概","chapter":"多选题","type":"multiple","stem":"我国非公有制经济是(  )。","options":[{"key":"A","text":"社会主义市场经济的重要组成部分"},{"key":"B","text":"稳定经济的重要基础"},{"key":"C","text":"国家税收的重要来源"},{"key":"D","text":"就业创业的重要领域，"},{"key":"E","text":"经济持续健康发展的重要力量"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0434","subject":"习概","chapter":"多选题","type":"multiple","stem":"公有制经济包括（  ）。","options":[{"key":"A","text":"国有经济"},{"key":"B","text":"集体经济"},{"key":"C","text":"混合所有制经济中的国有成分"},{"key":"D","text":"混合所有制经济中的集体成分"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0435","subject":"习概","chapter":"多选题","type":"multiple","stem":"公有制经济(   )。","options":[{"key":"A","text":"是全体人民的宝贵财富"},{"key":"B","text":"是我国各族人民共享发展成果的制度性保证"},{"key":"C","text":"是巩固党的执政地位、坚持我国社会主义制度的重要保证"},{"key":"D","text":"公有制主体地位不能动摇"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0436","subject":"习概","chapter":"多选题","type":"multiple","stem":"以下对于国有企业认识的观点，正确的是（  ）。","options":[{"key":"A","text":"国有企业是中国特色社会主义的重要物质基础和政治基础"},{"key":"B","text":"国有企业与民争利"},{"key":"C","text":"要深化国有企业改革,坚持有利于国有资产保值增值"},{"key":"D","text":"推动国有资本和国有企业做强做优做大。"},{"key":"E","text":"坚持党对国有企业的领导不动摇"}],"answer":["A","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0437","subject":"习概","chapter":"多选题","type":"multiple","stem":"非公有制经济包括（  ）.","options":[{"key":"A","text":"个体经济"},{"key":"B","text":"民营经济"},{"key":"C","text":"港澳台投资经济"},{"key":"D","text":"外商投资经济"},{"key":"E","text":"混合所有制经济中的非国有成分和非集体成分"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0438","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面建设社会主义现代化国家, (   )。","options":[{"key":"A","text":"教育是根本"},{"key":"B","text":"科技是关键"},{"key":"C","text":"人才是基础"},{"key":"D","text":"改革是保证"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0439","subject":"习概","chapter":"多选题","type":"multiple","stem":"实施（  ）是增强综合国力、满足人民群众美好生活需要的必然要求，是建设教育强国、科技强国、人才强国的重大举措","options":[{"key":"A","text":"科教兴国战略"},{"key":"B","text":"人才强国战略"},{"key":"C","text":"创新驱动发展战略"},{"key":"D","text":"“ 四个全面战略 ”"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0440","subject":"习概","chapter":"多选题","type":"multiple","stem":"落实立德树人根本任务，必须着力解决好（  ）的问题，这是教育的根本问题，也是（  ）的核心课题。","options":[{"key":"A","text":"培养什么人"},{"key":"B","text":"怎样培养人"},{"key":"C","text":"为谁培养人"},{"key":"D","text":"建设教育强国"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0441","subject":"习概","chapter":"多选题","type":"multiple","stem":"实施人才强国战略，（  ），实施更加积极、更加开放、更加有效的人才政策。","options":[{"key":"A","text":"要坚持党管人才原则"},{"key":"B","text":"坚持尊重劳动、尊重知识、尊重人才、尊重创造"},{"key":"C","text":"完善人才战略布局"},{"key":"D","text":"深化人才发展体制机制改革"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0442","subject":"习概","chapter":"多选题","type":"multiple","stem":"实施创新驱动发展战略，（   ），让创新成为全社会的共同行动。","options":[{"key":"A","text":"要坚持面向世界科技前沿、面向经济主战场"},{"key":"B","text":"要坚持面向国家重大需求、面向人民生命健康"},{"key":"C","text":"坚持科技创新，增强自主创新能力"},{"key":"D","text":"坚决打赢关键核心技术攻坚战"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0443","subject":"习概","chapter":"多选题","type":"multiple","stem":"教育优先发展，要做到（  ），使我国教育越办越好。","options":[{"key":"A","text":"经济社会发展规划优先安排教育发展"},{"key":"B","text":"财政资金投入优先保障教育投入"},{"key":"C","text":"公共资源配置优先满足教育和人力资源开发需要"},{"key":"D","text":"推动健全优先发展教育事业的体制机制"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0444","subject":"习概","chapter":"多选题","type":"multiple","stem":"建设教育强国是（   ）。","options":[{"key":"A","text":"全面建成社会主义现代化强国的战略先导"},{"key":"B","text":"是实现高水平科技自立自强的重要支撑"},{"key":"C","text":"是以中国式现代化全面推进中华民族伟大复兴的基础工程,"},{"key":"D","text":"必须把教育事业放在优先发展的战略位置"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0445","subject":"习概","chapter":"多选题","type":"multiple","stem":"我们培养的人，（   ）。","options":[{"key":"A","text":"要坚定共产主义远大理想和中国特色社会主义共同理想"},{"key":"B","text":"要有高尚的道德品质，厚植爱国主义情怀"},{"key":"C","text":"要养成刻苦学习的习惯"},{"key":"D","text":"要积极投身社会实践，增长经验和技能"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0446","subject":"习概","chapter":"多选题","type":"multiple","stem":"人民民主是社会主义的生命，没有民主（  ）。","options":[{"key":"A","text":"就没有社会主义"},{"key":"B","text":"就没有社会主义的现代化"},{"key":"C","text":"就没有中华民族伟大复兴"},{"key":"D","text":"社会发展就会自动实现"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0447","subject":"习概","chapter":"多选题","type":"multiple","stem":"（   ）构成我国的基本政治制度。","options":[{"key":"A","text":"中国共产党领导的多党合作和政治协商制度"},{"key":"B","text":"民族区域自治制度"},{"key":"C","text":"基层群众自治制度"},{"key":"D","text":"人民代表大会制度"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0448","subject":"习概","chapter":"多选题","type":"multiple","stem":"全过程人民民主是最管用的民主,具体体现在（ ）。","options":[{"key":"A","text":"保证在党的领导下有效治理国家，切实防止出现一盘散沙的现象"},{"key":"B","text":"保证人民依法行使权利，切实防止出现选举时漫天许诺、选举后无人过问的现象"},{"key":"C","text":"加强社会各种力量的合作协调，切实防止出现党争纷沓、相互倾轧的现象"},{"key":"D","text":"巩固平等团结互助和谐的社会主义民族关系，切实防止出现民族隔阂、民族冲突的现象"},{"key":"E","text":"发展基层民主，切实防止出现人民形式上有权、实际上无权的现象"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0449","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国特色社会主义政治制度的巨大优势体现在（  ）。","options":[{"key":"A","text":"能够有效保证人民享有更加广泛的权利和自由"},{"key":"B","text":"能够有效调节国家政治关系，形成安定团结的政治局面"},{"key":"C","text":"能够集中力量办大事，有效促进社会生产力解放和发展"},{"key":"D","text":"能够有效维护国家独立自主,有力维护国家主权、安全、发展利益"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0450","subject":"习概","chapter":"多选题","type":"multiple","stem":"中华人民共和国的一切权力属于人民，人民行使国家权力的机关是（）。","options":[{"key":"A","text":"全国人民代表大会"},{"key":"B","text":"地方各级人民代表大会"},{"key":"C","text":"国务院"},{"key":"D","text":"人民代表"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0451","subject":"习概","chapter":"多选题","type":"multiple","stem":"人民代表大会制度（  ）。","options":[{"key":"A","text":"坚持中国共产党领导，有效保证国家沿着社会主义道路前进"},{"key":"B","text":"最大限度保障人民当家作主"},{"key":"C","text":"有效保证国家治理跳出治乱兴衰的历史周期率"},{"key":"D","text":"正确处理事关国家前途命运的一系列重大政治关系，维护国家统一和民族团结"},{"key":"E","text":"有效保证国家政治生活既充满活力又安定有序。"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0452","subject":"习概","chapter":"多选题","type":"multiple","stem":"全过程人民民主是最真实的民主,具体体现在（ ）。","options":[{"key":"A","text":"把党的主张、国家意志、人民意愿紧密融合在一起，彰显了人民民主的真实性"},{"key":"B","text":"真实反映人民的期盼、希望和诉求"},{"key":"C","text":"人民的意愿和呼声，经过民主决策程序成为党和国家的方针政策"},{"key":"D","text":"真真切切落实到国家政治生活和社会生活各方面"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0453","subject":"习概","chapter":"多选题","type":"multiple","stem":"文化繁荣兴盛是（    ）。","options":[{"key":"A","text":"实现中华民族伟大复兴的必然要求"},{"key":"B","text":"建设社会主义现代化强国的应有之义"},{"key":"C","text":"满足人民日益增长的美好生活需要的内在要求"},{"key":"D","text":"在世界文化激荡中站稳脚跟的基础"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0454","subject":"习概","chapter":"多选题","type":"multiple","stem":"关于政治和法治的关系，下列说法正确的是(    )。","options":[{"key":"A","text":"法治要脱离政治的影响，才能确保公平正义"},{"key":"B","text":"法治当中有政治，没有脱离政治的法治"},{"key":"C","text":"政治和法治相互依存，相互作用，密不可分"},{"key":"D","text":"党和法的关系是政治和法治关系的集中反映"}],"answer":["B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0455","subject":"习概","chapter":"多选题","type":"multiple","stem":"走中国特色社会主义法治道路，必须长期坚持以下哪些基本原则。 ( )","options":[{"key":"A","text":"坚持中国共产党的领导"},{"key":"B","text":"坚持人民主体地位"},{"key":"C","text":"坚持法律面前人人平等"},{"key":"D","text":"坚持依法治国与以德治国相结合"},{"key":"E","text":"从中国实际出发，"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0456","subject":"习概","chapter":"多选题","type":"multiple","stem":"全面依法治国必须正确处理(     )的关系。","options":[{"key":"A","text":"政治和法治"},{"key":"B","text":"改革和法治"},{"key":"C","text":"依法治国和以德治国"},{"key":"D","text":"依法治国和依规治党"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0457","subject":"习概","chapter":"多选题","type":"multiple","stem":"正确处理改革和法治的关系,要做到（  ）。","options":[{"key":"A","text":"要坚持改革决策和立法决策相统一"},{"key":"B","text":"立法主动适应改革需要，重大改革于法有据"},{"key":"C","text":"对实践证明已经比较成熟的改革经验和行之有效的改革举措，要尽快上升为法律。"},{"key":"D","text":"对实践条件还不成熟、需要先行先试的，要按照法定程序作出授权"},{"key":"E","text":"对不适应改革要求的现行法律法规，要及时修改或废止"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0458","subject":"习概","chapter":"多选题","type":"multiple","stem":"正确处理依法治国和依规治党的关系, 要做到（    ）。","options":[{"key":"A","text":"要发挥依法治国和依规治党的互补性作用,确保党既依据宪法法律治国理政，又依据党内法规管党治党"},{"key":"B","text":"要正确处理党的政策和国家法律的关系，两者都是人民根本意志的反映"},{"key":"C","text":"党的政策是国家法律的先导和指引"},{"key":"D","text":"要通过法律保障党的政策有效实施"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0459","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持依宪治国、依宪执政，就必须(    )。","options":[{"key":"A","text":"坚持宪法确定的中国共产党领导地位不动摇"},{"key":"B","text":"坚持宪法确定的人民民主专政的国体和人民代表大会的政体不动摇"},{"key":"C","text":"坚持走“宪政 ”道路不动摇"},{"key":"D","text":"学习西方“三权鼎立 ”制度"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0460","subject":"习概","chapter":"多选题","type":"multiple","stem":"更好推进中国特色社会主义法治体系建设，必须加快形成（  ），形成( )。","options":[{"key":"A","text":"完备的法律规范体系"},{"key":"B","text":"高效的法治实施体系"},{"key":"C","text":"严密的法治监督体系"},{"key":"D","text":"有力的法治保障体系"},{"key":"E","text":"完善的党内法规体系"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0461","subject":"习概","chapter":"多选题","type":"multiple","stem":"加快形成完备的法律规范体系,必须(  )。","options":[{"key":"A","text":"深入推进科学立法、民主立法、依法立法，统筹立改废释纂。"},{"key":"B","text":"提高立法效率，增强立法系统性、整体性、协同性和时效性。"},{"key":"C","text":"研究丰富立法形式，增强立法的针对性、适用性、可操作性。"},{"key":"D","text":"推进合宪性审査工作。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0462","subject":"习概","chapter":"多选题","type":"multiple","stem":"必须坚持中国特色社会主义文化发展道路，增强文化自信，必须（ ）。","options":[{"key":"A","text":"围绕举旗帜、聚民心、育新人、兴文化、展形象建设社会主义文化强国"},{"key":"B","text":"发展面向现代化、面向世界、面向未来的，民族的科学的大众的社会主义文化"},{"key":"C","text":"激发全民族文化创新创造活力，增强实现中华民族伟大复兴的精神力量"},{"key":"D","text":"以马克思主义为指导，坚守中华文化立场"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0463","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持举旗帜、聚民心、育新人、兴文化、展形象。举旗帜，就是要（ ）。","options":[{"key":"A","text":"高举马克思主义的旗帜"},{"key":"B","text":"高举中国特色社会主义的旗帜"},{"key":"C","text":"坚持不懈用习近平新时代中国特色社会主义思想武装全党、教育人民"},{"key":"D","text":"高举无产阶级专政的旗帜"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0464","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持中国特色社会主义文化建设的“二为”方向，“二为”是（  ）。","options":[{"key":"A","text":"为中国共产党治国理政服务"},{"key":"B","text":"为建设社会主义现代化国家"},{"key":"C","text":"为人民服务"},{"key":"D","text":"为社会主义服务"}],"answer":["C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0465","subject":"习概","chapter":"多选题","type":"multiple","stem":"坚持马克思主义在意识形态领域指导地位的根本制度，必须（   ）。","options":[{"key":"A","text":"牢牢掌握党对意识形态工作领导权"},{"key":"B","text":"坚持以立为本、立破并举，提高政治自觉，把意识形态阵地建设和管理工作摆在重要位置，"},{"key":"C","text":"全面落实意识形态工作责任制，压紧压实做好意识形态工作的政治责任。"},{"key":"D","text":"要切实把坚持以马克思主义为指导体现到理论武装、舆论引导、思想道德建设、文化文艺等各方面"}],"answer":["A","B","D"],"analysis":"","tags":[]},
+    {"id":"xg-0466","subject":"习概","chapter":"多选题","type":"multiple","stem":"意识形态工作(    )。","options":[{"key":"A","text":"事关党的前途命运和国家长治久安"},{"key":"B","text":"是党的一项极端重要的工作"},{"key":"C","text":"是为国家立心、为民族立魂的工作"},{"key":"D","text":"事关民族凝聚力和向心力"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0467","subject":"习概","chapter":"多选题","type":"multiple","stem":"100 多年前，中国共产党的先驱们创建了中国共产党,形成了(   )的伟大建党精神。","options":[{"key":"A","text":"坚持真理、坚守理想"},{"key":"B","text":"践行初心、担当使命"},{"key":"C","text":"不怕牺牲、英勇斗争"},{"key":"D","text":"对党忠诚、不负人民"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0468","subject":"习概","chapter":"多选题","type":"multiple","stem":"中国共产党人精神谱系（   ）。","options":[{"key":"A","text":"集中体现了党的坚定信念、根本宗旨、优良作风"},{"key":"B","text":"凝聚着中国共产党人艰苦奋斗、牺牲奉献、开拓进取的伟大品格"},{"key":"C","text":"已经深深融入党、国家、民族、人民的血脉和灵魂"},{"key":"D","text":"成为民族精神和时代精神的重要组成部分。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0469","subject":"习概","chapter":"多选题","type":"multiple","stem":"提高全社会文明程度, (   )。","options":[{"key":"A","text":"是全面建设社会主义现代化国家的重要目标"},{"key":"B","text":"是建设社会主义文化强国的重大任务"},{"key":"C","text":"要把理想信念教育作为基础性工程"},{"key":"D","text":"实施公民道德建设工程"},{"key":"E","text":"培育时代新风新貌"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0470","subject":"习概","chapter":"多选题","type":"multiple","stem":"增进民生福祉是（      ）。","options":[{"key":"A","text":"坚持立党为公、执政为民的本质要求"},{"key":"B","text":"社会主义生产的根本目的"},{"key":"C","text":"全面建设社会主义现代化国家的应有之义"},{"key":"D","text":"社会主义和资本主义的根本区别之一"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0471","subject":"习概","chapter":"多选题","type":"multiple","stem":"在脱贫攻坚战中，推进“五个一批”工程，即（  ）。","options":[{"key":"A","text":"发展生产脱贫一批"},{"key":"B","text":"易地搬迁脱贫一批"},{"key":"C","text":"生态补偿脱贫一批"},{"key":"D","text":"发展教育脱贫一批"},{"key":"E","text":"社会保障兜底一批"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0472","subject":"习概","chapter":"多选题","type":"multiple","stem":"在脱贫攻坚战中，稳定实现贫困人口“两不愁三保障”，即（ ）。","options":[{"key":"A","text":"不愁吃"},{"key":"B","text":"不愁穿"},{"key":"C","text":"义务教育"},{"key":"D","text":"基本医疗"},{"key":"E","text":"住房安全有保障。"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0473","subject":"习概","chapter":"多选题","type":"multiple","stem":"保障和改善民生的工作思路是(    ）。","options":[{"key":"A","text":"坚守底线"},{"key":"B","text":"突出重点"},{"key":"C","text":"完善制度"},{"key":"D","text":"引导预期"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0474","subject":"习概","chapter":"多选题","type":"multiple","stem":"(    )是保障和改善民生的重要方针。","options":[{"key":"A","text":"尽力而为"},{"key":"B","text":"量力而行"},{"key":"C","text":"突出重点"},{"key":"D","text":"正确把握民生和发展的关系"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0475","subject":"习概","chapter":"多选题","type":"multiple","stem":"（   ）是保障和改善民生的重要原则。","options":[{"key":"A","text":"坚持人人尽责"},{"key":"B","text":"人人享有"},{"key":"C","text":"完善制度"},{"key":"D","text":"实事求是"}],"answer":["A","B"],"analysis":"","tags":[]},
+    {"id":"xg-0476","subject":"习概","chapter":"多选题","type":"multiple","stem":"完善分配制度，要做到（     ）。","options":[{"key":"A","text":"构建初次分配、再分配、第三次分配协调配套的制度体系。"},{"key":"B","text":"努力提高劳动报酬在初次分配中的比重，健全工资合理增长机制"},{"key":"C","text":"探索通过土地、资本等要素使用权、收益权增加中低收入群体要素收入"},{"key":"D","text":"不断壮大中等收入群体"},{"key":"E","text":"加大税收、社保、转移支付等的调节力度"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0477","subject":"习概","chapter":"多选题","type":"multiple","stem":"实施就业优先战略,必须（     ）。","options":[{"key":"A","text":"健全就业公共服务体系"},{"key":"B","text":"完善重点群体就业支持体系"},{"key":"C","text":"扩大高校毕业生就业渠道"},{"key":"D","text":"稳定农民工等重点群体就业"},{"key":"E","text":"加强困难群体就业兜底帮扶"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0478","subject":"习概","chapter":"多选题","type":"multiple","stem":"绿水青山是（    ）。","options":[{"key":"A","text":"自然财富"},{"key":"B","text":"生态财富"},{"key":"C","text":"社会财富"},{"key":"D","text":"经济财富"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0479","subject":"习概","chapter":"多选题","type":"multiple","stem":"生态文明建设是（   ）。","options":[{"key":"A","text":"重大的经济问题"},{"key":"B","text":"关系党的使命宗旨的重大政治问题"},{"key":"C","text":"关系民生福祉的重大社会问题"},{"key":"D","text":"“五位一体 ”总体布局之一"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0480","subject":"习概","chapter":"多选题","type":"multiple","stem":"对\"绿水青山就是金山银山\"的理解，正确的观点是（  ）。","options":[{"key":"A","text":"这是重要的发展理念"},{"key":"B","text":"也是推进现代化建设的重大原则"},{"key":"C","text":"阐明了经济发展与生态环境保护之间的关系"},{"key":"D","text":"揭示了保护生态环境就是保护生产力、改善生态环境就是发展生产力的道理，"},{"key":"E","text":"指明了实现发展和保护协同共生的新路径"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0481","subject":"习概","chapter":"多选题","type":"multiple","stem":"生态文明建设战略地位更加凸显,表现在（   ）。","options":[{"key":"A","text":"把“生态文明建设 ”纳入“五位一体 ”总体布局"},{"key":"B","text":"把“坚持人与自然和谐共生 ”纳入新时代坚持和发展中国特色社会主义的基本方略"},{"key":"C","text":"把“促进人与自然和谐共生 ”纳入中国式现代化的本质要求"},{"key":"D","text":"把“美丽中国 ”纳入社会主义现代化强国目标;把“绿色 ”纳入新发展理念"},{"key":"E","text":"党的十九大把“增强绿水青山就是金山银山的意识 ”等写入党章"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0482","subject":"习概","chapter":"多选题","type":"multiple","stem":"加快形成绿色生产方式和生活方式,要（    ）。","options":[{"key":"A","text":"加快推动产业结构、能源结构、交通运输结构等调整优化"},{"key":"B","text":"推进各类资源节约集约利用"},{"key":"C","text":"积极稳妥推进碳达峰碳中和"},{"key":"D","text":"健全绿色发展的保障体系"},{"key":"E","text":"把建设美丽中国转化为全体人民的自觉行动"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0483","subject":"习概","chapter":"多选题","type":"multiple","stem":"生态文明制度体系更加健全,表现在(   )。","options":[{"key":"A","text":"制定出台《中共中央国务院关于加快推进生态文明建设的意见》《生态文明体制改革总体方案》等纲领性文件"},{"key":"B","text":"制定数十项涉及生态文明建设的改革方案，生态文明“ 四梁八柱 ”性质的制度体系基本形成"},{"key":"C","text":"制定修订环境保护法、环境保护税法等 30 多部生态环境领域法律和行政法规"},{"key":"D","text":"开展中央生态环境保护督察，坚决查处破坏生态环境的重大典型案件"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0484","subject":"习概","chapter":"多选题","type":"multiple","stem":"共建清洁美丽世界，必须（  ）。","options":[{"key":"A","text":"坚持以人为本"},{"key":"B","text":"坚持多边主义"},{"key":"C","text":"坚持共同但有区别的责任原则"},{"key":"D","text":"坚持科学治理"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0485","subject":"习概","chapter":"多选题","type":"multiple","stem":"对我国推进碳达峰碳中和的理解，正确的说法是（   ）。","options":[{"key":"A","text":"这是破解资源环境约束突出问题、实现可持续发展的迫切需要"},{"key":"B","text":"这是一场广泛而深刻的经济社会系统性变革"},{"key":"C","text":"实现“双碳 ” 目标，是别人让我们这样做，不是我们自己要做"},{"key":"D","text":"要把“双碳 ”工作纳入生态文明建设整体布局和经济社会发展全局"},{"key":"E","text":"既坚定不移走绿色低碳发展的新路子，又不急于求成、偏激冒进"}],"answer":["A","B","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0486","subject":"习概","chapter":"多选题","type":"multiple","stem":"进入新时代，我国面临更为严峻复杂的国家安全形势，从外部环境来看，主要是（  ）。","options":[{"key":"A","text":"世界战略格局、全球治理体系、综合国力竞争进入深度变迁的历史进程"},{"key":"B","text":"气候变化、粮食安全、能源安全等全球性问题日趋尖锐复杂"},{"key":"C","text":"地区热点和局部冲突此起彼伏，国际局势变得更加复杂动荡"},{"key":"D","text":"和平与发展的时代主题面临严峻挑战"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0487","subject":"习概","chapter":"多选题","type":"multiple","stem":"进入新时代，我国面临更为严峻复杂的国家安全形势，从内部环境来看，主要是（   ）。","options":[{"key":"A","text":"重点领域关键环节改革任务仍然艰巨，科技创新能力存在卡点瓶颈"},{"key":"B","text":"粮食、能源、资源、金融和产业链供应链安全面临重大考验"},{"key":"C","text":"意识形态领域存在不少挑战，重点领域风险敞口加大"},{"key":"D","text":"风险呈现形态更加复杂，既有显性风险又有隐性风险"},{"key":"E","text":"既有可以预料的风险又有难以预料的风险，既有“黑天鹅 ”事件又有“灰犀牛 ”事件，而且各类风险成因多样、彼此交织"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0488","subject":"习概","chapter":"多选题","type":"multiple","stem":"当前我国所面临的新形势新挑战是（  ）。","options":[{"key":"A","text":"正处于中华民族伟大复兴的关键时期"},{"key":"B","text":"处于从发展中大国迈向社会主义现代化强国的关键阶段"},{"key":"C","text":"中国式现代化越向前推进拓展"},{"key":"D","text":"一些敌视中国共产党领导和我国社会主义制度的势力处心积虑地破坏，我们\n面临的压力和阻力越大"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0489","subject":"习概","chapter":"多选题","type":"multiple","stem":"总体国家安全观强调（   ）。","options":[{"key":"A","text":"做好国家安全工作的系统思维和方法，加强科学统筹"},{"key":"B","text":"维护国家安全要贯穿党和国家工作各方面全过程"},{"key":"C","text":"打总体战，形成汇聚党政军民学各战线各方面各层级的强大合力"},{"key":"D","text":"全社会全政府全体系全手段应对重大国家安全风险挑战"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0490","subject":"习概","chapter":"多选题","type":"multiple","stem":"总体国家安全观（  ）。","options":[{"key":"A","text":"回答了如何解决好大国发展进程中面临的共性安全问题"},{"key":"B","text":"回答了如何解决好中华民族伟大复兴关键时期面临的特殊安全问题"},{"key":"C","text":"系统提出了一系列具有原创性、时代性的重要观点"},{"key":"D","text":"为破解我国国家安全面临的难题、推进新时代国家安全工作提供了基本遵循"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0491","subject":"习概","chapter":"多选题","type":"multiple","stem":"新时代国家安全得到全面加强,表现在（  ）。","options":[{"key":"A","text":"党中央成立中央国家安全委员会"},{"key":"B","text":"制定实施《中国共产党领导国家安全工作条例》"},{"key":"C","text":"制定出台国家情报法、反恐怖主义法等一系列国家安全法律法规"},{"key":"D","text":"制定实施《国家安全战略纲要》《国家安全战略（2021-2025 年）》"},{"key":"E","text":"国家安全体系和能力建设取得突破性进展"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0492","subject":"习概","chapter":"多选题","type":"multiple","stem":"对发展和安全的理解，正确的观点是（  ）。","options":[{"key":"A","text":"发展解决的是动力问题，是推动国家和民族康续绵延的根本支撑"},{"key":"B","text":"安全解决的是保障问题，是确保国家和民族行稳致远的坚强柱石"},{"key":"C","text":"发展具有基础性、根本性，是解决安全问题的总钥匙"},{"key":"D","text":"没有国家安全,发展取得的成果也可能毁于一旦"},{"key":"E","text":"发展和安全是一体之两翼、驱动之双轮，必须同步推进"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0493","subject":"习概","chapter":"多选题","type":"multiple","stem":"对新安全格局和新发展格局关系的正确理解是（   ）。","options":[{"key":"A","text":"新安全格局是新发展格局的重要前提和保障。"},{"key":"B","text":"只有以新安全格局保障新发展格局，才能夯实我国经济发展的根基、增强发展的安全性稳定性"},{"key":"C","text":"只有以新安全格局保障新发展格局，才能在各种可以预见和难以预见的风险挑战中增强我国的生存力、竞争力、发展力、持续力"},{"key":"D","text":"以新安全格局保障新发展格局，必须统筹维护国家安全各类要素、各方资源、各种手段，主动塑造有利的外部安全环境。"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0494","subject":"习概","chapter":"多选题","type":"multiple","stem":"推进强军事业必须坚持（   ）。","options":[{"key":"A","text":"政治建军"},{"key":"B","text":"改革强军"},{"key":"C","text":"科技强军"},{"key":"D","text":"人才强军"},{"key":"E","text":"依法治军"}],"answer":["A","B","C","D","E"],"analysis":"","tags":[]},
+    {"id":"xg-0495","subject":"习概","chapter":"多选题","type":"multiple","stem":"新时代人民军队使命任务是（   ）。","options":[{"key":"A","text":"为巩固中国共产党领导和我国社会主义制度提供战略支撑"},{"key":"B","text":"为捍卫国家主权、统一和领土完整提供战略支撑"},{"key":"C","text":"为维护我国海外利益提供战略支撑"},{"key":"D","text":"为促进世界和平与发展提供战略支撑"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0496","subject":"习概","chapter":"多选题","type":"multiple","stem":"进入新时代，我国军队建设存在的问题是（  ）。","options":[{"key":"A","text":"军队现代化水平与国家安全需求相比差距还很大"},{"key":"B","text":"军队现代化水平与世界先进军事水平相比差距还很大"},{"key":"C","text":"军队打现代化战争能力不够"},{"key":"D","text":"各级干部指挥现代化战争能力不够"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0497","subject":"习概","chapter":"多选题","type":"multiple","stem":"党在新时代强军目标的科学内涵是（ ）。","options":[{"key":"A","text":"听党指挥是灵魂，决定军队建设的政治方向"},{"key":"B","text":"能打胜仗是核心，反映军队的根本职能和军队建设的根本指向"},{"key":"C","text":"作风优良是保证，关系军队的性质、宗旨、本色"},{"key":"D","text":"体现了坚持党的建军原则、人民军队根本职能、特有政治优势的高度统一"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0498","subject":"习概","chapter":"多选题","type":"multiple","stem":"党在新时代的强军目标是建设一支（   ）的人民军队。","options":[{"key":"A","text":"听党指挥"},{"key":"B","text":"能打胜仗"},{"key":"C","text":"作风优良"},{"key":"D","text":"敢于创新"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0499","subject":"习概","chapter":"多选题","type":"multiple","stem":"我国国防和军队建设“新三步走 ” 战略安排是（   ）。","options":[{"key":"A","text":"到 2027 年，实现建军一百年奋斗目标"},{"key":"B","text":"到 2035 年，基本实现国防和军队现代化"},{"key":"C","text":"到本世纪中叶，把人民军队全面建成世界一流军队"},{"key":"D","text":"到 2050 年，全面实现军事作战无人化、智能化"}],"answer":["A","B","C"],"analysis":"","tags":[]},
+    {"id":"xg-0500","subject":"习概","chapter":"多选题","type":"multiple","stem":"到 2035 年，基本实现国防和军队现代化，这一步的关键是实现（  ）。","options":[{"key":"A","text":"军事理论现代化"},{"key":"B","text":"军队组织形态现代化"},{"key":"C","text":"军事人员现代化"},{"key":"D","text":"武器装备现代化"}],"answer":["A","B","C","D"],"analysis":"","tags":[]},
+    {"id":"xg-0501","subject":"习概","chapter":"简答题","type":"short","stem":"中国特色社会主义新时代的含义是什么?","options":[],"answer":"中国特色社会主义新时代，是承前启后、继往开来、在新的历史条件下继续夺取中国特色社会主义伟大胜利的时代，是决胜全面建成小康社会、进而全面建设社会主义现代化强国的时代，是全国各族人民团结奋斗、不断创造美好生活、逐步实现全体人民共同富裕的时代，是全体中华儿女奋力实现中华民族伟大复兴中国梦的时代，是我国不断为人类作出更大贡献的时代。","analysis":"","tags":[]},
+    {"id":"xg-0502","subject":"习概","chapter":"简答题","type":"short","stem":"如何理解中国式现代化的中国特色?","options":[],"answer":"（1）中国式现代化，是中国共产党领导的社会主义现代化,既有各国现代化的共同特征，更有基于自己国情的中国特色。\n（2）党的二十大集中概括了中国式现代化五个方面的中国特色，深刻揭示了中国式现代化的科学内涵。中国式现代化是人口规模巨大的现代化、中国式现代化是全体人民共同富裕的现代化、中国式现代化是物质文明和精神文明相协调的现代化、中国式现代化是人与自然和谐共生的现代化、中国式现代化是走和平发展道路的现代化，这是理论概括，也是实践要求。","analysis":"","tags":[]},
+    {"id":"xg-0503","subject":"习概","chapter":"简答题","type":"short","stem":"为什么说新时代全面深化改革开放是一场深刻革命？","options":[],"answer":"新时代全面深化改革开放，就其艰巨性、复杂性和系统性来说，是一场深刻的革命。这场革命取得了历史性成就，对中国特色社会主义事业发展产生了重大而深远的影响。\n（1）全面深化改革开放是涉险滩、闯难关的变革。新时代的改革开放既深刻又复杂，各领域改革紧密联系、相互交融，任何一个领域的改革都会牵动其他领域。\n（2）全面深化改革开放是在多年改革开放基础上的深化，是一场全面、系统、整体的制度创新。必须着眼改革的关联性、系统性、可行性，全面系统整体推进各方面改革。\n（3）新时代的改革开放是全方位、深层次、根本性的，取得的成就是历史性、革命性、开创性的。","analysis":"","tags":[]},
+    {"id":"xg-0504","subject":"习概","chapter":"简答题","type":"short","stem":"如何理解加快构建新发展格局的必然性？","options":[],"answer":"构建新发展格局是事关全局的系统性、深层次变革，是立足当前、着眼长远的战略谋划，是适应我国发展新阶段要求、塑造国际合作和竞争新优势的必然选择。\n（1）改革开放以来特别是加入世界贸易组织后，我国深度参与国际分工，融入国际大循环，形成市场和资源“两头在外 ”的发展格局，对我们抓住经济全球化机遇快速提升经济实力、改善人民生活发挥了重要作用。\n（2）2008 年国际金融危机是我国发展格局演变的一个重要分水岭。面对严重的外部危机冲击，我国把扩大内需作为保持经济平稳较快发展的重要措施，推动经济发展向内需主导转变。\n（3）近几年，逆全球化趋势加剧，有的国家大搞单边主义、保护主义，市场和资源“两头在外 ”的国际大循环动能明显减弱，而国内大循环活力日益强劲。我国作为一个人口众多和超大市场规模的社会主义国家，在迈向现代化的历史进程中，必然要承受其他国家都不曾遇到的各种压力和严峻挑战。在这种情况下，必须进一步把发展立足点放在国内，更多依靠国内市场实现经济发展。","analysis":"","tags":[]},
+    {"id":"xg-0505","subject":"习概","chapter":"简答题","type":"short","stem":"如何推动中华优秀传统文化创造性转化、创新性发展？","options":[],"answer":"（1）推动中华优秀传统文化创造性转化。对历史最好的继承，就是创造新的历史。要坚持古为今用、推陈出新，有鉴别地加以对待。创造性转化，就是要按照时代特点和要求，对那些至今仍有借鉴价值的内涵和陈旧的表现形式加以改造，赋予其新的时代内涵和现代表达形式，激活其生命力。\n（2）推动中华优秀传统文化创新性发展。创新性发展，就是要按照时代的新进步新进展，对中华优秀传统文化的内涵加以补充、拓展、完善，增强其影响力和感召力。要通过创造性转化和创新性发展，使中华民族最基本的文化基因同当代中国相适应、同现代社会相协调。","analysis":"","tags":[]},
+    {"id":"xg-0506","subject":"习概","chapter":"简答题","type":"short","stem":"如何理解让人民生活幸福是“ 国之大者 ”？","options":[],"answer":"习近平指出，以人民为中心是我们党的根本执政理念，让人民生活幸福是“ 国之大者 ”。民生事关人民的生存生活生计，事关民心所向、民情所系、民意所指，决定党的事业成败和国家命运兴衰。\n（1）增进民生福祉是坚持立党为公、执政为民的本质要求。中国共产党是人民的党，任何时候都把群众利益放在第一位，都要始终不渝为实现人民利益而奋斗。\n（2）增进民生福祉是社会主义生产的根本目的。社会主义社会是人民当家作主的社会，这就决定了社会主义生产要以增进民生福祉为根本目的。\n（3）增进民生福祉是全面建设社会主义现代化国家的应有之义。中国式现代化是造福人民的现代化，要求把不断增进民生福祉放在更加突出的位置。必须始终坚持把实现人民对美好生活的向往作为现代化建设的出发点和落脚点，不断增进民生福祉。","analysis":"","tags":[]},
+    {"id":"xg-0507","subject":"习概","chapter":"论述题","type":"essay","stem":"为什么说“党的根基在人民、血脉在人民、力量在人民 ”？","options":[],"answer":"党的根基在人民、血脉在人民、力量在人民。只有紧紧依靠最广大人民群众，为人民执好政、掌好权，才能始终赢得人民群众衷心拥护，实现长期执政，带领人民创造更加美好的生活。\n（1）人民在一个国家的地位是由这个国家的政权性质决定的。我国是工人阶级领导的、以工农联盟为基础的人民民主专政的社会主义国家，国家一切权力属于人民。我国的各级国家机关和重要机构，都冠以“人民 ”的称号，反映了我国政权的基本定位。人民在我国的主人翁地位，决定了党和国家的一切工作都必须把人民放在最高位置。\n（2）江山就是人民，人民就是江山，这是由我们党的性质、宗旨决定的。党代表最广大人民的根本利益，这就要求党必须始终坚持全心全意为人民服务的宗旨。人民是党执政的最大底气，也是党执政最深厚的根基。我们党要做到长期执政，就必须牢记党的根基在人民、血脉在人民、力量在人民，始终同人民群众想在一起、干在一起，风雨同舟、同甘共苦。\n（3）人民是历史的创造者，在创造历史中起决定性作用。人民群众是社会物质财富和社会精神财富的创造者。人民群众是社会变革的决定力量，历史上一切生产关系的深刻变革、社会制度的兴亡更替，都是人民群众推动的，最终决定于人民群众的力量。","analysis":"","tags":[]},
+    {"id":"xg-0508","subject":"习概","chapter":"论述题","type":"essay","stem":"为什么要推动全体人民共同富裕取得更为明显的实质性进展?","options":[],"answer":"共同富裕是中国特色社会主义的本质要求，是中国式现代化的重要特征。\n要推动全体人民共同富裕取得更为明显的实质性进展的主要原因在于：\n（1）坚持以人民为中心的发展思想，真正做到发展成果由人民共享，就必须落实到扎实推进全体人民共同富裕上，在推动共同富裕过程中促进人的全面发展。\n（2）实现共同富裕不仅是经济问题，而且是关系党的执政基础的重大政治问题。在中国共产党领导的社会主义中国，我们追求的发展是造福人民的发展，我们追求的富裕是全体人民共同富裕，决不能允许贫富差距越来越大。新征程上，\n谱写全面建设社会主义现代化国家新篇章，必须把扎实推动全体人民共同富裕摆在更加重要的位置。\n（3）推动全体人民共同富裕与促进人的全面发展是高度统一的。《共产党宣言》确立了马克思主义政党的最高目标是实现共产主义，并把实现人的自由而全面发展作为共产主义的本质特征。推动全体人民共同富裕的过程，必须是人民的物质生活不断提升、精神世界不断丰富的过程，是不断促进人的全面发展的过程。","analysis":"","tags":[]},
+    {"id":"xg-0509","subject":"习概","chapter":"论述题","type":"essay","stem":"怎样建设人才强国？","options":[],"answer":"建设人才强国的措施主要包括：\n（1）培养造就大批德才兼备的高素质人才。\n①走好人才自主培养之路。中国是一个大国，对人才数量、质量、结构的需求是全方位的，满足这样庞大的人才需求必须主要依靠自己培养，提高人才供给自主可控能力。\n②加快建设世界重要人才中心和创新高地。党中央明确到2025年，全社会研发经费投入大幅增长，科技创新主力军队伍建设取得重要进展；到2030年，创新人才自主培养能力显著提升，对世界优秀人才的吸引力明显增强；到2035年，国家战略科技力量和高水平人才队伍位居世界前列。\n（2）把各方面优秀人才集聚到党和国家事业中来。\n①坚持党对人才工作的全面领导是做好人才工作的根本保证。只有在党的领导下，培养造就大批德才兼备的高素质人才，才能确保人才强国建设沿着正确的方向前进。\n②坚持深化人才发展体制机制改革是做好人才工作的重要保障。必须破除人才培养、使用、评价、服务、支持、激励等方面的体制机制障碍，让各类人才的创造活力竞相迸发、聪明才智充分涌流。\n③坚持营造识才爱才敬才用才的环境是做好人才工作的社会条件。必须积极营造尊重人才、求贤若渴的社会环境，公正平等、竞争择优的制度环境，待遇适当、保障有力的生活环境，为人才心无旁骛钻研业务创造良好条件。","analysis":"","tags":[]},
+    {"id":"xg-0510","subject":"习概","chapter":"论述题","type":"essay","stem":"怎样建设更高水平的法治中国？","options":[],"answer":"建设更高水平的法治中国，应做到：\n（1）完善以宪法为核心的中国特色社会主义法律体系。\n目前，我国有法律250多部、行政法规700 多部，地方性法规9000多部、行政规章11000多部，中国特色社会主义法律体系已经形成。加强国家安全、科技创新、公共卫生、生物安全、生态文明、防范风险等重要领域，数字经济、互联网金融、人工智能、大数据、云计算等新兴领域，住房、就业、教育、卫生等民生领域，以及关系国家主权、安全、发展利益等涉外领域立法。完善和加强备案审查制度，维护国家法制统一。\n（2）扎实推进依法行政。\n各级行政机关必须依法履行职责，实现政府各项工作法治化。转变政府职能，推进机构、职能、权限、程序、责任法定化，提高行政效率和公信力。深化事业单位改革，坚持优化协调高效。深化行政执法体制改革，全面推进严格规范公正文明执法，加大关系群众切身利益的重点领域执法力度，完善行政执法程序。\n（3）严格公正司法。\n公正司法是维护社会公平正义的最后一道防线。要深化司法体制综合配套改革，全面准确落实司法责任制，加快建设公正高效权威的社会主义司法制度。强化对司法活动的制约监督，规范司法权力运行。\n（4）加快建设法治社会。\n加快建设覆盖城乡、便捷高效、均等普惠的现代公共法律服务体系，统筹研究律师、公证、法律援助、司法鉴定、调解、仲裁等工作改革方案，让人民群众切实感受到法律服务更加便捷。推进多层次多领域依法治理，更好运用法治手段解决平安建设、社会治理的重点难点问题，努力把重大矛盾隐患防范化解在基层。","analysis":"","tags":[]},
+    {"id":"xg-0511","subject":"习概","chapter":"论述题","type":"essay","stem":"怎样加快发展方式绿色转型？","options":[],"answer":"加快发展方式绿色转型，应做到：\n（1）加快推动产业结构、能源结构、交通运输结构等调整优化。一方面，要运用绿色低碳技术加快传统产业改造升级。另一方面，以绿色低碳技术创新和应用为重点，推动战略性新兴产业、高技术产业、现代服务业加快发展，增加新的增长动能。\n（2）推进各类资源节约集约利用。生态环境问题，归根到底是资源过度开发、粗放利用、奢侈消费造成的。加快发展方式绿色转型，必须在转变资源利用方式、提高资源利用效率上下功夫。要树立节约集约循环利用的资源观，更加重视资源利用的系统效率。\n（3）积极稳妥推进碳达峰碳中和。扎实推进碳达峰碳中和，要把系统观念切实贯彻到“双碳 ”工作全过程，要把“双碳 ”工作纳入生态文明建设整体布局和经济社会发展全局。\n（4）健全绿色发展的保障体系。打好法治、市场、科技、政策“组合拳 ”。统筹推进相关法律制定修订和生态环境治理制度的完善和实施，推动有效市场和有为政府更好结合。推进绿色低碳科技自立自强，狠抓关键核心技术攻关，培养造就一支高水平生态环境科技人才队伍。\n（5）坚持把建设美丽中国转化为全体人民自觉行动。要激发起全社会共同呵护生态环境的内生动力，增强全民节约意识、环保意识、生态意识，培育生态道德和行为准则，开展全民绿色行动，动员全社会都以实际行动减少能源资源消耗和污染排放，加快形成绿色生产方式和生活方式。","analysis":"","tags":[]},
+    {"id":"xg-0512","subject":"习概","chapter":"论述题","type":"essay","stem":"如何理解构建人类命运共同体是世界各国人民前途所在？","options":[],"answer":"（1）构建人类命运共同体，是我们党审视当今世界发展趋势、针对当今世界面临的重大问题提出的重要理念。今天，各国相互联系和彼此依存比过去任何时候都更紧密，和平、发展、合作、共赢的历史潮流不可阻挡。同时，全球发展深层次矛盾突出，恃强凌弱、巧取豪夺、零和博弈等霸权霸道霸凌行径危害深重，人类社会面临前所未有的挑战。\n（2）人类命运共同体，就是每个民族、每个国家的前途命运都紧紧联系在一起，应该风雨同舟、荣辱与共，努力把我们这个星球建成一个和睦的大家庭，把世界各国人民对美好生活的向往变成现实。构建人类命运共同体，就是要携手世界各国人民共同建设持久和平、普遍安全、共同繁荣、开放包容、清洁美丽的世界。\n①建设持久和平的世界，就要坚持国家之间的对话协商，坚持大国小国一律平等，构建对话不对抗、结伴不结盟的伙伴关系，尊重彼此核心利益和重大关切，管控矛盾分歧。\n②建设普遍安全的世界，就要树立共同、综合、合作、可持续的安全观，统筹应对传统和非传统安全威胁，反对一切形式的恐怖主义。\n③建设共同繁荣的世界，就要坚持你好我好大家好的理念，推进开放、包容、普惠、平衡、共赢的经济全球化，共同推动世界各国发展繁荣。\n④建设开放包容的世界，就要坚持交流互鉴，促进和而不同、兼收并蓄的文明交流，推动人类文明实现创造性发展。\n⑤建设清洁美丽的世界，就要倡导绿色、低碳、循环、可持续的生产生活方式，采取行动应对气候变化，促进人与自然和谐共生，共建地球生命共同体。\n（3）构建人类命运共同体理念顺应了历史潮流，回应了时代要求，凝聚了各国共识，为人类社会实现共同发展、持续繁荣、长治久安绘制了蓝图，对中国的和平发展、世界的繁荣进步都具有重大而深远的意义。中国人民同世界各国人民一起，在构建人类命运共同体这条人间正道上携手前行，共同创造更加繁荣美好的世界。","analysis":"","tags":[]}
+  ]</script>
+
+  <script>
+    "use strict";
+
+    const typeLabels = new Map([
+      ["single", "单选"], ["multiple", "多选"], ["short", "简答"], ["essay", "论述"]
+    ]);
+    // 调整这个常量即可修改错题转为对题所需的连续答对次数。
+    const WRONG_REVIEW_STREAK = 2;
+    const PROGRESS_PREFIX = "progress_";
+    const BACKUP_VERSION = 1;
+    const modeButtons = document.querySelectorAll("[data-mode]");
+    const elements = Object.fromEntries(
+      Array.from(document.querySelectorAll("[id]"), element => [element.id, element])
+    );
+    const progressBySubject = new Map();
+    let questions = [];
+    let chaptersBySubject = new Map();
+    let visibleQuestions = [];
+    let currentMode = "practice";
+    let randomOrder = false;
+    let currentIndex = 0;
+    let currentRemoved = false;
+    let phase = "answering";
+    let pendingAnswer = "";
+    let resetSubject = "";
+
+    function isChoice(question) {
+      return question.type === "single" || question.type === "multiple";
+    }
+
+    // 校验完整题库，全部通过后再更新页面，避免导入一半。
+    function parseBank(text) {
+      let data;
+      try {
+        data = JSON.parse(text.replace(/^\uFEFF/, ""));
+      } catch {
+        throw new Error("JSON 格式有误，请检查引号、逗号和括号。");
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        throw new Error("题库应为包含至少一道题的 JSON 数组。");
+      }
+
+      const ids = new Set();
+      const isText = value => typeof value === "string" && value.trim().length > 0;
+      data.forEach((question, index) => {
+        const invalid = message => {
+          throw new Error("第 " + (index + 1) + " 题：" + message);
+        };
+        if (!question || typeof question !== "object" || Array.isArray(question)) {
+          invalid("题目必须是对象。");
+        }
+        for (const field of ["id", "subject", "chapter", "stem"]) {
+          if (!isText(question[field])) invalid(field + " 必须是非空文本。");
+        }
+        if (ids.has(question.id)) invalid("题号重复（" + question.id + "）。");
+        ids.add(question.id);
+        if (!typeLabels.has(question.type)) invalid("题型无效。");
+        if (typeof question.analysis !== "string") invalid("解析必须是文本，可以留空。");
+        if (!Array.isArray(question.tags) || question.tags.some(tag => typeof tag !== "string")) {
+          invalid("标签必须是文本数组，可以为空。");
+        }
+        if (!Array.isArray(question.options)) invalid("options 必须是数组。");
+        if (!isChoice(question)) {
+          if (question.options.length || !isText(question.answer)) {
+            invalid("主观题需要空选项数组和文本参考答案。");
+          }
+          return;
+        }
+        const keys = new Set();
+        for (const option of question.options) {
+          if (!option || !isText(option.key) || !isText(option.text) || keys.has(option.key)) {
+            invalid("每个选项需要唯一的 key 和非空的 text。");
+          }
+          keys.add(option.key);
+        }
+        const answer = question.answer;
+        if (keys.size < 2 || !Array.isArray(answer) || !answer.length ||
+            (question.type === "single" && answer.length !== 1) ||
+            new Set(answer).size !== answer.length || answer.some(key => !keys.has(key))) {
+          invalid("选择题的选项或答案不符合题型。");
+        }
+      });
+      return data;
+    }
+
+    function fillSelect(select, options) {
+      select.replaceChildren(...options.map(([label, value]) => new Option(label, value)));
+    }
+
+    function loadBank(data, message) {
+      questions = data;
+      // Map 保留首次插入顺序，章节分散在题库中时也按首次出现位置排列。
+      chaptersBySubject = new Map();
+      for (const question of questions) {
+        if (!chaptersBySubject.has(question.subject)) chaptersBySubject.set(question.subject, new Map());
+        const chapters = chaptersBySubject.get(question.subject);
+        if (!chapters.has(question.chapter)) chapters.set(question.chapter, []);
+        chapters.get(question.chapter).push(question);
+      }
+      const subjects = [...chaptersBySubject.keys()];
+      fillSelect(elements.subject, subjects.map(subject => [subject, subject]));
+      elements.loadStatus.textContent = message;
+      elements.openStats.disabled = false;
+      if (!elements.statisticsPage.hidden) setStatisticsView(false);
+      showChapterHome();
+    }
+
+    function showChapterHome(focus = false) {
+      elements.chapterHome.replaceChildren();
+      for (const [subject, chapters] of chaptersBySubject) {
+        const group = document.createElement("article");
+        const heading = document.createElement("div");
+        heading.className = "subject-heading";
+        const title = document.createElement("h2");
+        title.textContent = subject;
+        const randomButton = document.createElement("button");
+        randomButton.type = "button";
+        randomButton.textContent = "全部章节随机练习";
+        randomButton.setAttribute("aria-label", subject + "全部章节随机练习");
+        randomButton.addEventListener("click", () => startPractice(subject, "", true));
+        heading.append(title, randomButton);
+        const list = document.createElement("ul");
+        list.className = "chapter-list";
+        for (const [chapter, chapterQuestions] of chapters) {
+          const row = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "chapter-link";
+          const name = document.createElement("span");
+          name.textContent = chapter;
+          const details = document.createElement("span");
+          details.className = "chapter-meta muted";
+          const stats = calculateStats(chapterQuestions);
+          details.textContent = chapterQuestions.length + " 题 · 正确率 " + (stats.attempts ? stats.accuracy : "未作答");
+          button.append(name, details);
+          button.addEventListener("click", () => startPractice(subject, chapter, false));
+          row.append(button);
+          list.append(row);
+        }
+        group.append(heading, list);
+        elements.chapterHome.append(group);
+      }
+      elements.chapterHome.hidden = false;
+      elements.emptyState.hidden = true;
+      elements.questionCard.hidden = true;
+      showPracticeControls(false);
+      if (focus) elements.chapterHome.querySelector("button")?.focus();
+    }
+
+    function showPracticeControls(visible) {
+      for (const id of ["modeBar", "backToChapters", "subjectFilter", "chapterFilter", "practiceStats"]) {
+        elements[id].hidden = !visible;
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      for (const button of modeButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+      }
+    }
+
+    function startPractice(subject, chapter, shuffle) {
+      elements.chapterHome.hidden = true;
+      showPracticeControls(true);
+      setMode("practice");
+      randomOrder = shuffle;
+      elements.subject.value = subject;
+      updateChapters(chapter);
+      applyFilters();
+      elements.stem.focus();
+    }
+
+    function updateChapters(chapter = "") {
+      const chapters = [...chaptersBySubject.get(elements.subject.value).keys()];
+      const allLabel = randomOrder ? "全部章节（随机）" : "全部章节";
+      fillSelect(elements.chapter, [[allLabel, ""], ...chapters.map(name => [name, name])]);
+      elements.chapter.value = chapter;
+    }
+
+    function applyFilters() {
+      const subject = elements.subject.value;
+      const chapter = elements.chapter.value;
+      const progress = getProgress(subject);
+      visibleQuestions = questions.filter(question => {
+        if (question.subject !== subject || (chapter && question.chapter !== chapter)) return false;
+        return currentMode === "practice" || progress[question.id]?.status === currentMode;
+      });
+      // 进入一轮练习时洗牌一次，上一题和下一题沿同一顺序移动。
+      if (randomOrder) {
+        for (let index = visibleQuestions.length - 1; index > 0; index--) {
+          const target = Math.floor(Math.random() * (index + 1));
+          [visibleQuestions[index], visibleQuestions[target]] = [visibleQuestions[target], visibleQuestions[index]];
+        }
+      }
+      currentIndex = 0;
+      renderQuestion();
+      renderStats();
+    }
+
+    function emptyMessage() {
+      const chapter = elements.chapter.value;
+      if (currentMode === "wrong") {
+        return chapter ? "本章暂无错题，可切换章节或返回练习模式。" : "错题本是空的，去练习吧！";
+      }
+      if (currentMode === "correct") {
+        return chapter ? "本章暂无对题，可切换章节或返回练习模式。" : "对题本是空的，去练习吧！";
+      }
+      return "当前科目和章节暂无题目。";
+    }
+
+    // 已掌握可以有历史错次，标记优先显示题目的当前状态。
+    function renderQuestionStatus(entry) {
+      let label = "从未做过";
+      if (entry?.status === "correct") {
+        label = "已掌握";
+      } else if (entry?.status === "wrong") {
+        label = "错过 " + entry.wrongCount + " 次";
+      }
+      elements.questionStatus.dataset.status = entry?.status ?? "new";
+      elements.questionStatus.textContent = label;
+    }
+
+    function renderQuestion(focusStem = false) {
+      const question = visibleQuestions[currentIndex];
+      currentRemoved = false;
+      elements.emptyState.hidden = Boolean(question);
+      elements.questionCard.hidden = !question;
+      if (!question) {
+        elements.emptyState.firstElementChild.textContent = emptyMessage();
+        return;
+      }
+
+      phase = "answering";
+      pendingAnswer = "";
+      elements.questionType.textContent = typeLabels.get(question.type);
+      renderQuestionStatus(getProgress(question.subject)[question.id]);
+      elements.stem.textContent = question.stem;
+      elements.answerArea.replaceChildren();
+      elements.answerArea.disabled = false;
+      elements.submitAnswer.disabled = false;
+      elements.answerMessage.textContent = "";
+      elements.reviewStatus.textContent = "";
+      elements.retryActions.hidden = true;
+      elements.feedback.hidden = true;
+      elements.selfAssessment.hidden = true;
+      updateNavigation();
+
+      // 用文本节点显示导入内容，避免把题目当作 HTML 执行。
+      if (isChoice(question)) {
+        for (const option of question.options) {
+          const label = document.createElement("label");
+          label.className = "option";
+          const input = document.createElement("input");
+          input.type = question.type === "single" ? "radio" : "checkbox";
+          input.name = "choice";
+          input.value = option.key;
+          const text = document.createElement("span");
+          text.className = "preserve";
+          text.textContent = option.key + "．" + option.text;
+          label.append(input, text);
+          elements.answerArea.append(label);
+        }
+      } else {
+        const label = document.createElement("label");
+        label.textContent = "我的答案（可留空）";
+        const input = document.createElement("textarea");
+        input.name = "writtenAnswer";
+        input.rows = 4;
+        label.append(input);
+        elements.answerArea.append(label);
+      }
+      if (focusStem) elements.stem.focus();
+    }
+
+    function showFeedback(question, message, result = "") {
+      elements.answerMessage.textContent = "";
+      elements.answerArea.disabled = true;
+      elements.submitAnswer.disabled = true;
+      elements.feedback.hidden = false;
+      elements.verdict.dataset.result = result;
+      elements.verdict.textContent = message;
+      if (isChoice(question)) {
+        const correctOptions = question.options.filter(option => question.answer.includes(option.key));
+        elements.reference.textContent = "正确答案\n" + correctOptions
+          .map(option => option.key + "．" + option.text).join("\n");
+      } else {
+        elements.reference.textContent = "参考答案\n" + question.answer;
+      }
+      elements.explanation.hidden = !question.analysis.trim();
+      elements.explanation.textContent = "解析\n" + question.analysis;
+      elements.selfAssessment.hidden = phase !== "selfAssessment";
+    }
+
+    function submitAnswer(event) {
+      event.preventDefault();
+      const question = visibleQuestions[currentIndex];
+      if (!question || phase !== "answering") return;
+      if (!isChoice(question)) {
+        pendingAnswer = elements.answerArea.querySelector("textarea").value.trim();
+        phase = "selfAssessment";
+        showFeedback(question, "请对照参考答案自评。");
+        elements.selfCorrect.focus();
+        return;
+      }
+      const selected = Array.from(elements.answerArea.querySelectorAll("input:checked"), input => input.value);
+      if (!selected.length) {
+        elements.answerMessage.textContent = "请先选择答案。";
+        return;
+      }
+      const correct = selected.length === question.answer.length &&
+        selected.every(key => question.answer.includes(key));
+      finishAnswer(question, selected, correct);
+    }
+
+    function finishAnswer(question, answer, correct) {
+      phase = "finished";
+      const entry = recordAnswer(question, answer, correct);
+      renderQuestionStatus(entry);
+      showFeedback(question, correct ? "答对了" : "答错了", correct ? "correct" : "wrong");
+      // 状态变更时立即更新练习列表，同时保留当前题的答案和解析。
+      if (currentMode !== "practice" && entry.status !== currentMode) {
+        visibleQuestions.splice(currentIndex, 1);
+        currentRemoved = true;
+        const movedMessage = currentMode === "wrong" ? "本题已移出错题本。" : "本题已移入错题本。";
+        elements.reviewStatus.textContent = visibleQuestions.length ? movedMessage : movedMessage + emptyMessage();
+        updateNavigation();
+      } else if (currentMode === "wrong") {
+        elements.reviewStatus.textContent = "连续答对 " + entry.correctStreak + " / " +
+          WRONG_REVIEW_STREAK + " 次";
+        elements.retryActions.hidden = false;
+      }
+      renderStats();
+    }
+
+    // 统一读取科目进度，缓存仅用于当前页面，刷新时从 localStorage 重新读取。
+    function getProgress(subject) {
+      if (!progressBySubject.has(subject)) {
+        try {
+          progressBySubject.set(subject, parseStoredProgress(localStorage.getItem(PROGRESS_PREFIX + subject)));
+        } catch {
+          progressBySubject.set(subject, Object.create(null));
+          elements.storageStatus.textContent = "无法读取本地进度，请检查浏览器存储设置。";
+        }
+      }
+      return progressBySubject.get(subject);
+    }
+
+    // 两种复习模式共用 status。答错会清零连续答对次数，累计错次会保留。
+    function recordAnswer(question, answer, correct) {
+      const progress = getProgress(question.subject);
+      const previous = progress[question.id];
+      const correctStreak = correct ? (previous?.correctStreak ?? 0) + 1 : 0;
+      const needsReview = previous?.status === "wrong" && correctStreak < WRONG_REVIEW_STREAK;
+      const now = new Date();
+      const days = recentDays(now);
+      // 旧进度可以没有 dailyAttempts，按天计数和本次结果一起保存。
+      const dailyAttempts = {};
+      for (const day of days) {
+        const count = previous?.dailyAttempts?.[day.key];
+        if (count > 0) dailyAttempts[day.key] = count;
+      }
+      const today = days[days.length - 1].key;
+      dailyAttempts[today] = (dailyAttempts[today] ?? 0) + 1;
+      const entry = {
+        attempts: (previous?.attempts ?? 0) + 1,
+        wrongCount: (previous?.wrongCount ?? 0) + (correct ? 0 : 1),
+        correctStreak,
+        status: correct && !needsReview ? "correct" : "wrong",
+        lastAnswer: answer,
+        lastTime: now.getTime(),
+        dailyAttempts
+      };
+      progress[question.id] = entry;
+      try {
+        localStorage.setItem(PROGRESS_PREFIX + question.subject, JSON.stringify(progress));
+        elements.storageStatus.textContent = "";
+      } catch {
+        elements.storageStatus.textContent = "无法保存本地进度，本次记录仅保留在当前页面。";
+      }
+      return entry;
+    }
+
+    function isObject(value) {
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    }
+
+    function parseStoredProgress(raw) {
+      const progress = JSON.parse(raw ?? "{}");
+      if (!isObject(progress)) throw new Error("本地进度格式无效。");
+      return Object.assign(Object.create(null), progress);
+    }
+
+    function showProgressMessage(message, error = false) {
+      elements.progressMessage.dataset.error = String(error);
+      elements.progressMessage.textContent = message;
+    }
+
+    // 整条记录按最后作答时间合并，时间相同保留目标记录。
+    function mergeNewerProgress(target, source) {
+      let added = 0;
+      let updated = 0;
+      for (const [id, entry] of Object.entries(source)) {
+        const current = target[id];
+        if (!current) {
+          target[id] = entry;
+          added++;
+        } else if (entry.lastTime > current.lastTime) {
+          target[id] = entry;
+          updated++;
+        }
+      }
+      return { added, updated };
+    }
+
+    function exportProgressBackup() {
+      try {
+        const subjects = Object.create(null);
+        const subjectNames = new Set(progressBySubject.keys());
+        // 同时备份当前题库以外的科目，以及页面中尚未成功写入的记录。
+        for (let index = 0; index < localStorage.length; index++) {
+          const key = localStorage.key(index);
+          if (key?.startsWith(PROGRESS_PREFIX)) subjectNames.add(key.slice(PROGRESS_PREFIX.length));
+        }
+        let total = 0;
+        for (const subject of subjectNames) {
+          const progress = parseStoredProgress(localStorage.getItem(PROGRESS_PREFIX + subject));
+          mergeNewerProgress(progress, progressBySubject.get(subject) ?? {});
+          const count = Object.keys(progress).length;
+          if (!count) continue;
+          subjects[subject] = progress;
+          total += count;
+        }
+        const backup = { version: BACKUP_VERSION, subjects };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "progress_backup_" + dateKey(new Date()) + ".json";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showProgressMessage("已生成备份文件，包含 " + total + " 条进度。");
+      } catch {
+        showProgressMessage("无法导出进度，请检查浏览器的本地存储。", true);
+      }
+    }
+
+    function isValidProgressEntry(entry) {
+      if (!isObject(entry)) return false;
+      const counters = [entry.attempts, entry.wrongCount, entry.correctStreak, entry.lastTime];
+      if (counters.some(value => !Number.isSafeInteger(value) || value < 0) ||
+          entry.wrongCount > entry.attempts ||
+          entry.correctStreak > entry.attempts - entry.wrongCount ||
+          !["new", "wrong", "correct"].includes(entry.status)) return false;
+      const answer = entry.lastAnswer;
+      if (typeof answer !== "string" &&
+          (!Array.isArray(answer) || answer.some(key => typeof key !== "string"))) return false;
+      if (entry.dailyAttempts === undefined) return true;
+      return isObject(entry.dailyAttempts) && Object.entries(entry.dailyAttempts).every(([day, count]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(count) && count >= 0 && count <= entry.attempts
+      );
+    }
+
+    function parseProgressBackup(text) {
+      let backup;
+      try {
+        backup = JSON.parse(text.replace(/^\uFEFF/, ""));
+      } catch {
+        throw new Error("进度文件的 JSON 格式有误。");
+      }
+      if (!isObject(backup) || backup.version !== BACKUP_VERSION || !isObject(backup.subjects)) {
+        throw new Error("请选择本站导出的进度备份 JSON。");
+      }
+      for (const [subject, progress] of Object.entries(backup.subjects)) {
+        if (!subject.trim() || !isObject(progress)) throw new Error("备份中的科目数据格式有误。");
+        for (const [id, entry] of Object.entries(progress)) {
+          if (!id.trim() || !isValidProgressEntry(entry)) {
+            throw new Error("备份中有无效的进度记录（" + subject + " / " + id + "）。");
+          }
+        }
+      }
+      return backup.subjects;
+    }
+
+    function mergeProgressBackup(subjects) {
+      let added = 0;
+      let updated = 0;
+      const changes = [];
+      for (const [subject, incoming] of Object.entries(subjects)) {
+        const key = PROGRESS_PREFIX + subject;
+        const raw = localStorage.getItem(key);
+        const progress = parseStoredProgress(raw);
+        mergeNewerProgress(progress, progressBySubject.get(subject) ?? {});
+        const result = mergeNewerProgress(progress, incoming);
+        if (!result.added && !result.updated) continue;
+        added += result.added;
+        updated += result.updated;
+        changes.push({ subject, key, raw, progress, json: JSON.stringify(progress) });
+      }
+
+      // 完整校验并生成变更后才写入，遇到存储错误时回滚本次已写入的科目。
+      const saved = [];
+      try {
+        for (const change of changes) {
+          localStorage.setItem(change.key, change.json);
+          saved.push(change);
+        }
+      } catch {
+        let rolledBack = true;
+        for (const change of saved.reverse()) {
+          try {
+            if (change.raw === null) localStorage.removeItem(change.key);
+            else localStorage.setItem(change.key, change.raw);
+          } catch {
+            rolledBack = false;
+            progressBySubject.delete(change.subject);
+          }
+        }
+        if (!rolledBack) refreshProgressViews();
+        throw new Error(rolledBack ? "导入失败，已保留原有进度。" : "导入中断，部分科目可能已写入。");
+      }
+      for (const change of changes) progressBySubject.set(change.subject, change.progress);
+      return { added, updated };
+    }
+
+    async function importProgressBackup() {
+      const file = elements.progressFile.files[0];
+      if (!file) return;
+      elements.progressFile.value = "";
+      elements.openProgressFile.disabled = true;
+      elements.openReset.disabled = true;
+      try {
+        const subjects = parseProgressBackup(await file.text());
+        const result = mergeProgressBackup(subjects);
+        if (result.added || result.updated) refreshProgressViews();
+        showProgressMessage("进度已合并。新增 " + result.added + " 条，更新 " + result.updated + " 条。");
+      } catch (error) {
+        showProgressMessage(error.message || "无法导入进度。", true);
+      } finally {
+        elements.openProgressFile.disabled = false;
+        elements.openReset.disabled = false;
+      }
+    }
+
+    function refreshProgressViews() {
+      if (!questions.length) return;
+      if (elements.chapterHome.hidden) applyFilters();
+      else showChapterHome();
+      if (!elements.statisticsPage.hidden) renderStatistics();
+    }
+
+    function openResetDialog() {
+      resetSubject = elements.subject.value;
+      if (!resetSubject) return;
+      elements.resetConsent.checked = false;
+      elements.confirmReset.disabled = true;
+      elements.resetDescription.textContent = "将清空「" + resetSubject + "」的作答、错题、对题和每日统计。";
+      elements.resetDialog.showModal();
+    }
+
+    function resetCurrentProgress() {
+      if (!elements.resetDialog.open || !elements.resetConsent.checked || !resetSubject) return;
+      const subject = resetSubject;
+      try {
+        localStorage.removeItem(PROGRESS_PREFIX + subject);
+        progressBySubject.delete(subject);
+        refreshProgressViews();
+        showProgressMessage("已重置「" + subject + "」的进度。");
+      } catch {
+        showProgressMessage("无法清空「" + subject + "」的本地进度。", true);
+      }
+      elements.resetDialog.close();
+      resetSubject = "";
+    }
+
+    function calculateStats(questionList) {
+      let done = 0;
+      let attempts = 0;
+      let correctAttempts = 0;
+      let wrong = 0;
+      let mastered = 0;
+      for (const question of questionList) {
+        const entry = getProgress(question.subject)[question.id];
+        if (!entry || entry.attempts <= 0) continue;
+        done++;
+        attempts += entry.attempts;
+        correctAttempts += entry.attempts - entry.wrongCount;
+        if (entry.status === "wrong") wrong++;
+        if (entry.status === "correct") mastered++;
+      }
+      const accuracy = attempts ? Math.round(correctAttempts / attempts * 100) + "%" : "—";
+      return { done, attempts, accuracy, wrong, mastered };
+    }
+
+    function renderStats() {
+      const subject = elements.subject.value;
+      const subjectQuestions = questions.filter(question => question.subject === subject);
+      const stats = calculateStats(subjectQuestions);
+      elements.done.textContent = stats.done;
+      elements.remaining.textContent = subjectQuestions.length - stats.done;
+      elements.accuracy.textContent = stats.accuracy;
+    }
+
+    function setStatisticsView(visible) {
+      elements.statisticsPage.hidden = !visible;
+      elements.practiceWorkspace.hidden = visible;
+      elements.openStats.hidden = visible;
+      elements.closeStats.hidden = !visible;
+      showPracticeControls(!visible && elements.chapterHome.hidden && questions.length > 0);
+    }
+
+    function appendStatsRow(tableBody, headings, values) {
+      const row = tableBody.insertRow();
+      for (const heading of headings) {
+        const cell = document.createElement("th");
+        cell.scope = "row";
+        cell.textContent = heading;
+        row.append(cell);
+      }
+      for (const value of values) {
+        const cell = row.insertCell();
+        cell.className = "number";
+        cell.textContent = value;
+      }
+    }
+
+    function dateKey(day) {
+      const month = String(day.getMonth() + 1).padStart(2, "0");
+      const date = String(day.getDate()).padStart(2, "0");
+      return day.getFullYear() + "-" + month + "-" + date;
+    }
+
+    function recentDays(now = new Date()) {
+      const days = [];
+      for (let offset = 6; offset >= 0; offset--) {
+        // 使用本地日历日期，避免按固定毫秒回推跨过午夜时出错。
+        const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const key = dateKey(day);
+        days.push({ key, label: key.slice(5).replace("-", "/"), count: 0 });
+      }
+      return days;
+    }
+
+    function renderDailyChart() {
+      const days = recentDays();
+      for (const question of questions) {
+        const counts = getProgress(question.subject)[question.id]?.dailyAttempts;
+        if (!counts) continue;
+        for (const day of days) day.count += counts[day.key] ?? 0;
+      }
+      const max = Math.max(1, ...days.map(day => day.count));
+      elements.dailyChart.replaceChildren();
+      for (const day of days) {
+        const column = document.createElement("div");
+        const count = document.createElement("div");
+        count.textContent = day.count;
+        const track = document.createElement("div");
+        track.className = "chart-track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = document.createElement("div");
+        bar.className = "chart-bar";
+        bar.style.height = day.count / max * 100 + "%";
+        const label = document.createElement("div");
+        label.textContent = day.label;
+        track.append(bar);
+        column.append(count, track, label);
+        elements.dailyChart.append(column);
+      }
+    }
+
+    function renderStatistics() {
+      const stats = calculateStats(questions);
+      elements.totalQuestions.textContent = questions.length;
+      elements.totalDone.textContent = stats.done;
+      elements.overallAccuracy.textContent = stats.accuracy;
+      elements.totalWrong.textContent = stats.wrong;
+      elements.totalCorrect.textContent = stats.mastered;
+      elements.chapterStatsRows.replaceChildren();
+      for (const [subject, chapters] of chaptersBySubject) {
+        for (const [chapter, chapterQuestions] of chapters) {
+          const results = calculateStats(chapterQuestions);
+          appendStatsRow(elements.chapterStatsRows, [subject, chapter],
+            [chapterQuestions.length, results.done, results.accuracy]);
+        }
+      }
+      elements.typeStatsRows.replaceChildren();
+      for (const [type, label] of typeLabels) {
+        const typeQuestions = questions.filter(question => question.type === type);
+        appendStatsRow(elements.typeStatsRows, [label], [calculateStats(typeQuestions).accuracy]);
+      }
+      renderDailyChart();
+    }
+
+    function navigationTarget(step) {
+      // 移出当前题后，原来的下一题已经向前移动到当前索引。
+      return currentRemoved && step === 1 ? currentIndex : currentIndex + step;
+    }
+
+    function updateNavigation() {
+      const total = visibleQuestions.length;
+      elements.position.textContent = currentRemoved
+        ? "剩余 " + total + " 题"
+        : "第 " + (currentIndex + 1) + " / 共 " + total + " 题";
+      elements.previous.disabled = navigationTarget(-1) < 0;
+      elements.next.disabled = navigationTarget(1) >= total;
+    }
+
+    function moveQuestion(step) {
+      const target = navigationTarget(step);
+      if (target < 0 || target >= visibleQuestions.length) return;
+      currentIndex = target;
+      renderQuestion(true);
+    }
+
+    async function importBank(event) {
+      event.preventDefault();
+      if (elements.confirmImport.disabled) return;
+      elements.importStatus.textContent = "";
+      const file = elements.importFile.files[0];
+      const pasted = elements.importText.value;
+      if (file && pasted.trim()) {
+        elements.importStatus.textContent = "请只保留一种导入方式。";
+        return;
+      }
+      if (!file && !pasted.trim()) {
+        elements.importStatus.textContent = "请选择文件或粘贴 JSON。";
+        return;
+      }
+      elements.confirmImport.disabled = true;
+      try {
+        const content = file ? await file.text() : pasted;
+        if (!elements.importDialog.open || (file && elements.importFile.files[0] !== file)) return;
+        const data = parseBank(content);
+        loadBank(data, "已导入 " + data.length + " 道题。本次导入的题库在当前页面使用。");
+        elements.importDialog.close();
+      } catch (error) {
+        elements.importStatus.textContent = error.message || "无法读取文件。";
+      } finally {
+        elements.confirmImport.disabled = false;
+      }
+    }
+
+    async function loadDefaultBank() {
+      let data;
+      let sourceLabel = "";
+      // 双击打开时直接读内嵌题库。通过服务器访问时优先读独立文件。
+      if (location.protocol !== "file:") {
+        try {
+          const response = await fetch("./questions.json", { cache: "no-store" });
+          if (response.ok) data = parseBank(await response.text());
+        } catch {
+          // 外部题库不可用时尝试内嵌版本。
+        }
+      }
+      // 自动读取期间可能已通过界面导入题库，保留用户本次选择。
+      if (questions.length) return;
+      if (!data) {
+        try {
+          data = parseBank(elements.embeddedQuestionBank?.textContent ?? "");
+          sourceLabel = "（内嵌题库）";
+        } catch {
+          elements.emptyState.firstElementChild.textContent =
+            "未能自动读取题库。请使用「导入题库」选择文件或粘贴 JSON。";
+          return;
+        }
+      }
+      loadBank(data, "已加载 " + data.length + " 道题" + sourceLabel + "。");
+    }
+
+    for (const button of modeButtons) {
+      button.addEventListener("click", () => {
+        if (currentMode === button.dataset.mode) return;
+        setMode(button.dataset.mode);
+        applyFilters();
+      });
+    }
+    elements.backToChapters.addEventListener("click", () => showChapterHome(true));
+    elements.openStats.addEventListener("click", () => {
+      renderStatistics();
+      setStatisticsView(true);
+      elements.statisticsTitle.focus();
+    });
+    elements.closeStats.addEventListener("click", () => {
+      setStatisticsView(false);
+      elements.openStats.focus();
+    });
+    elements.subject.addEventListener("change", () => {
+      updateChapters();
+      applyFilters();
+    });
+    elements.chapter.addEventListener("change", () => {
+      if (elements.chapter.value) {
+        randomOrder = false;
+        elements.chapter.options[0].textContent = "全部章节";
+      }
+      applyFilters();
+    });
+    elements.answerForm.addEventListener("submit", submitAnswer);
+    elements.selfCorrect.addEventListener("click", () => {
+      if (phase === "selfAssessment") finishAnswer(visibleQuestions[currentIndex], pendingAnswer, true);
+    });
+    elements.selfWrong.addEventListener("click", () => {
+      if (phase === "selfAssessment") finishAnswer(visibleQuestions[currentIndex], pendingAnswer, false);
+    });
+    elements.previous.addEventListener("click", () => moveQuestion(-1));
+    elements.next.addEventListener("click", () => moveQuestion(1));
+    elements.retryQuestion.addEventListener("click", () => renderQuestion(true));
+    elements.openImport.addEventListener("click", () => {
+      elements.importForm.reset();
+      elements.importStatus.textContent = "";
+      elements.importDialog.showModal();
+    });
+    elements.exportProgress.addEventListener("click", exportProgressBackup);
+    elements.openProgressFile.addEventListener("click", () => elements.progressFile.click());
+    elements.progressFile.addEventListener("change", importProgressBackup);
+    elements.openReset.addEventListener("click", openResetDialog);
+    elements.resetConsent.addEventListener("change", () => {
+      elements.confirmReset.disabled = !elements.resetConsent.checked;
+    });
+    elements.cancelReset.addEventListener("click", () => elements.resetDialog.close());
+    elements.confirmReset.addEventListener("click", resetCurrentProgress);
+    elements.cancelImport.addEventListener("click", () => elements.importDialog.close());
+    elements.importForm.addEventListener("submit", importBank);
+    loadDefaultBank();
+  </script>
+</body>
+</html>
