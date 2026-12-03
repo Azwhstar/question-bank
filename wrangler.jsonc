@@ -1,0 +1,11 @@
+{
+  "name": "question-bank",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-02",
+  "keep_vars": true,
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"]
+  }
+}
