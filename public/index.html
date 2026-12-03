@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>习概题库</title>
   <script>
     // 在页面绘制前恢复主题，避免打开时闪过另一种配色。
@@ -133,8 +133,12 @@
     #verdict { font-weight: 700; }
     #verdict[data-result="correct"] { color: #205f4c; }
     #verdict[data-result="wrong"] { color: #9c3b2b; }
-    .navigation { align-items: center; justify-content: space-between; margin-top: 1.25rem;
-      border-top: 1px solid var(--line); padding-top: 1rem; }
+    .navigation { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+      align-items: stretch; margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+    .navigation button { min-width: 0; min-height: 2.75rem; }
+    .answer-card-open { display: grid; justify-items: center; align-content: center; gap: .1rem;
+      padding: .3rem .25rem; line-height: 1.3; }
+    #position { font-size: .78rem; white-space: nowrap; }
     dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .65rem 0 0; }
     dt { color: var(--muted); }
     dd { margin: 0; font-size: 1.45rem; font-weight: 700; }
@@ -170,9 +174,6 @@
     .star-button[aria-pressed="true"] { color: var(--star, #936000); background: var(--star-bg, #fff3d5); }
     .review-hint { margin-bottom: .7rem; padding: .55rem .7rem; border-radius: .65rem;
       background: var(--soft, #e5f1e9); color: var(--accent); font-size: .9rem; }
-    .answer-card-open { position: fixed; z-index: 1; right: max(.85rem, calc((100vw - 56rem) / 2));
-      bottom: max(.85rem, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px #152e2840; }
-    .toast { bottom: calc(max(.85rem, env(safe-area-inset-bottom)) + 3.1rem); }
     :root[data-theme="dark"] {
       color-scheme: dark; color: #e1ece6; background: #111a16;
       --accent: #8edbb9; --line: #3e5147; --muted: #afc2b8;
@@ -200,7 +201,8 @@
 
     /* 答题卡使用固定的高对比色，夜间模式下也保持白色弹窗。 */
     #answerCard { color-scheme: light; background: #fff; color: #111827;
-      border-color: #e5e7eb; max-height: min(80dvh, 40rem); overflow: auto; }
+      border-color: #e5e7eb; max-height: min(80dvh, 40rem); overflow: auto; overscroll-behavior: contain; }
+    body:has(#answerCard[open]) { overflow: hidden; }
     .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
     #answerCard .sheet-heading button { background: #fff; color: #374151; border-color: #e5e7eb; }
     .answer-card-key { margin: .5rem 0; color: #374151; font-size: .83rem; }
@@ -236,13 +238,40 @@
       .toolbar { gap: .35rem .55rem; }
       #backToChapters { flex-basis: 100%; text-align: left; }
       .filter { flex: 1 1 0; }
-      .answer-card { margin: auto 0 0; width: 100%; max-width: none; max-height: 75dvh;
-        border-radius: 1.2rem 1.2rem 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-      .answer-card[open] { animation: sheet-in .18s ease-out; }
       .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    @media (max-width: 768px) {
+      /* 为固定底栏预留滚动空间，刘海屏也能点到三个按钮。 */
+      main:has(#practiceWorkspace:not([hidden]) #questionCard:not([hidden])) {
+        padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+      }
+      .navigation {
+        position: fixed;
+        z-index: 1;
+        inset: auto 0 0;
+        margin: 0;
+        gap: .4rem;
+        padding: .55rem max(.75rem, env(safe-area-inset-right))
+          calc(.55rem + env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+        background: var(--surface, #fff);
+        box-shadow: 0 -4px 20px #172b2420;
+      }
+      .navigation button { padding-inline: .25rem; }
+      main:has(#practiceWorkspace:not([hidden]) #questionCard:not([hidden])) + .toast {
+        bottom: calc(4.25rem + env(safe-area-inset-bottom));
+      }
+      #answerCard { margin: auto 0 0; width: 100%; max-width: none; max-height: 75dvh;
+        border-radius: 1.2rem 1.2rem 0 0;
+        padding: .85rem max(1rem, env(safe-area-inset-right))
+          max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+      #answerCard[open] { animation: sheet-in .18s ease-out; }
+      #answerCard .question-grid { grid-template-columns: repeat(5, minmax(0, 1fr));
+        width: min(100%, 26rem); margin-inline: auto; align-items: start; }
+      #answerCard .question-grid button { display: grid; place-items: center; width: 100%;
+        min-height: 0; aspect-ratio: 1 / 1; padding: 0; line-height: 1; font-size: .95rem; }
+    }
     @keyframes sheet-in { from { transform: translateY(1.5rem); opacity: .5; } to { transform: none; opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .answer-card[open] { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #answerCard[open] { animation: none; } }
     @media (max-width: 25rem) {
       .chapter-list { grid-template-columns: 1fr; }
       .guest-banner { padding: .7rem .8rem; }
@@ -335,10 +364,12 @@
       </div>
       <nav class="navigation" aria-label="题目导航">
         <button id="previous" type="button">上一题</button>
-        <span id="position" class="muted" aria-live="polite"></span>
+        <button id="openAnswerCard" class="answer-card-open" type="button" aria-haspopup="dialog" aria-controls="answerCard">
+          <span>答题卡</span>
+          <span id="position" class="muted" aria-live="polite"></span>
+        </button>
         <button id="next" type="button">下一题</button>
       </nav>
-      <button id="openAnswerCard" class="answer-card-open primary" type="button" aria-haspopup="dialog">答题卡</button>
     </article>
 
     <footer id="practiceStats" aria-labelledby="statsTitle" hidden>
@@ -403,6 +434,7 @@
       <button id="closeAnswerCard" type="button">关闭</button>
     </div>
     <p class="answer-card-key">⬜ 未做 · 🟦 掌握 · 🟥 错题 · ⭐ 已收藏</p>
+    <p id="answerCardEmpty" class="answer-card-key" hidden></p>
     <div id="questionGrid" class="question-grid" aria-label="题号"></div>
   </dialog>
 
@@ -2244,6 +2276,7 @@
         : "第 " + (currentIndex + 1) + " / 共 " + total + " 题";
       elements.previous.disabled = navigationTarget(-1) < 0;
       elements.next.disabled = navigationTarget(1) >= total;
+      elements.openAnswerCard.disabled = total === 0;
     }
 
     function moveQuestion(step) {
@@ -2258,7 +2291,12 @@
       const focusedId = restoreFocus ? document.activeElement?.dataset?.questionId : null;
       const cells = document.createDocumentFragment();
       let nextFocus;
-      visibleQuestions.forEach((question, index) => {
+      // 基于当前练习顺序再次检查状态，云端刷新时也不会混进其他模式的题。
+      const currentDeck = visibleQuestions.filter(question =>
+        matchesMode(getCachedProgress(question.subject)[question.id]));
+      elements.answerCardEmpty.hidden = currentDeck.length > 0;
+      elements.answerCardEmpty.textContent = currentDeck.length ? "" : "当前练习没有可跳转的题目。";
+      currentDeck.forEach((question, index) => {
         const entry = getCachedProgress(question.subject)[question.id];
         const status = entry?.status ?? "new";
         const statusLabel = status === "correct" ? "已掌握" : status === "wrong" ? "错题" : "未做";
@@ -2279,7 +2317,10 @@
         }
         button.addEventListener("click", () => {
           const target = visibleQuestions.indexOf(question);
-          if (target < 0) return;
+          if (target < 0 || !matchesMode(getCachedProgress(question.subject)[question.id])) {
+            renderAnswerGrid(true);
+            return;
+          }
           elements.answerCard.close();
           if (currentRemoved || question !== displayedQuestion) {
             currentIndex = target;
