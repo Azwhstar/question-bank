@@ -3,9 +3,20 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-02",
   "keep_vars": true,
+  "routes": [
+    { "pattern": "20061014.xyz", "custom_domain": true }
+  ],
   "assets": {
-    "directory": ".",
+    "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api", "/api/*"]
-  }
+    "run_worker_first": ["/api", "/api/*"],
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "question-bank-db",
+      "database_id": "bd9ab78a-71dc-4f72-9c18-062820cc1b99"
+    }
+  ]
 }

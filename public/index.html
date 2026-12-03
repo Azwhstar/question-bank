@@ -28,6 +28,10 @@
     h1 { font-size: 1.85rem; }
     h2 { font-size: 1.25rem; }
     h2, .preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .site-heading, .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+    .site-heading { justify-content: space-between; }
+    .account-actions { justify-content: flex-end; margin-inline-start: auto; min-width: 0; }
+    #authWelcome { overflow-wrap: anywhere; }
     .toolbar, .actions, .navigation, .modes { display: flex; flex-wrap: wrap; gap: .65rem; }
     .toolbar { align-items: end; margin-top: 1rem; }
     .subject-heading { display: flex; flex-wrap: wrap; justify-content: space-between;
@@ -42,13 +46,13 @@
     }
     .filter { flex: 1 1 10rem; min-width: 0; }
     .filter > span, dialog label { display: block; margin-bottom: .2rem; }
-    select, textarea, button {
+    select, textarea, button, .auth-input {
       font: inherit;
       color: inherit;
       border: 1px solid var(--line);
       border-radius: .55rem;
     }
-    select, textarea { width: 100%; background: #fff; padding: .5rem .65rem; }
+    select, textarea, .auth-input { width: 100%; background: #fff; padding: .5rem .65rem; }
     textarea { resize: vertical; display: block; }
     button { padding: .5rem .85rem; background: #fff; cursor: pointer; }
     button:hover:not(:disabled) { border-color: var(--accent); background: #edf5ef; }
@@ -59,6 +63,9 @@
     .muted { color: var(--muted); }
     #loadStatus, #storageStatus, #importStatus, #progressMessage { margin-top: .55rem; }
     #storageStatus, #importStatus, #answerMessage { color: #9c3b2b; }
+    #authStatus, #authError { color: #9c3b2b; margin-top: .55rem; }
+    #cloudStatus { color: var(--muted); font-size: .9rem; margin-top: .55rem; }
+    .auth-field { display: block; margin-top: .85rem; }
     #progressMessage[data-error="true"], .danger { color: #9c3b2b; }
     .reset-consent { display: flex; align-items: baseline; gap: .5rem; margin-top: 1rem; }
     [role="status"]:empty, [role="alert"]:empty { margin: 0 !important; }
@@ -109,11 +116,20 @@
 <body>
   <main>
     <header>
-      <h1>本地题库</h1>
+      <div class="site-heading">
+        <h1>本地题库</h1>
+        <div class="account-actions">
+          <button id="openAuth" type="button">登录/注册</button>
+          <span id="authWelcome" hidden></span>
+          <button id="logout" type="button" hidden>退出登录</button>
+        </div>
+      </div>
+      <p id="authStatus" role="alert"></p>
       <nav id="modeBar" class="modes" aria-label="练习模式" hidden>
         <button type="button" data-mode="practice" aria-pressed="true">练习模式</button>
         <button type="button" data-mode="wrong" aria-pressed="false">错题练习</button>
         <button type="button" data-mode="correct" aria-pressed="false">对题练习</button>
+        <button id="syncReview" type="button" hidden>同步云端</button>
       </nav>
       <div class="toolbar">
         <button id="backToChapters" type="button" hidden>返回板块</button>
@@ -128,6 +144,7 @@
       </div>
       <p id="loadStatus" class="muted" role="status"></p>
       <p id="storageStatus" role="alert"></p>
+      <p id="cloudStatus" role="status"></p>
       <p id="progressMessage" role="status"></p>
     </header>
 
@@ -247,6 +264,22 @@
       <button id="cancelReset" type="button" autofocus>取消</button>
       <button id="confirmReset" class="danger" type="button" disabled>确认重置</button>
     </div>
+  </dialog>
+
+  <dialog id="authDialog" aria-labelledby="authTitle">
+    <h2 id="authTitle">登录</h2>
+    <form id="authForm">
+      <label class="auth-field" for="authEmail">用户名（邮箱）</label>
+      <input id="authEmail" class="auth-input" name="email" type="email" autocomplete="username" required>
+      <label class="auth-field" for="authPassword">密码</label>
+      <input id="authPassword" class="auth-input" name="password" type="password" autocomplete="current-password" required>
+      <p id="authError" role="alert"></p>
+      <div class="actions">
+        <button id="submitAuth" class="primary" type="submit">登录</button>
+        <button id="switchAuth" type="button">切换到注册</button>
+        <button id="cancelAuth" type="button">取消</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- 内嵌题库由 questions.json 生成，供双击打开或外部题库无法读取时使用。 -->
@@ -718,6 +751,14 @@
   <script>
     "use strict";
 
+    // 部署 Worker 后，只需在这里修改 API 地址。
+    const API_BASE_URL = "";
+    const AUTH_TOKEN_KEY = "question_bank_token";
+    const AUTH_EMAIL_KEY = "question_bank_email";
+    const AUTH_USER_ID_KEY = "question_bank_user_id";
+    const CLOUD_CACHE_PREFIX = "question_bank_progress_";
+    const CLOUD_BATCH_LIMIT = 100;
+
     const typeLabels = new Map([
       ["single", "单选"], ["multiple", "多选"], ["short", "简答"], ["essay", "论述"]
     ]);
@@ -730,6 +771,8 @@
       Array.from(document.querySelectorAll("[id]"), element => [element.id, element])
     );
     const progressBySubject = new Map();
+    let progressAccount = null;
+    let displayedQuestion = null;
     let questions = [];
     let chaptersBySubject = new Map();
     let visibleQuestions = [];
@@ -740,6 +783,117 @@
     let phase = "answering";
     let pendingAnswer = "";
     let resetSubject = "";
+    let authMode = "login";
+    let authRequest = null;
+
+    function renderAuthState(email) {
+      const signedIn = email !== null;
+      elements.openAuth.hidden = signedIn;
+      elements.authWelcome.hidden = !signedIn;
+      elements.logout.hidden = !signedIn;
+      elements.authWelcome.textContent = signedIn ? "欢迎，" + email : "";
+    }
+
+    async function restoreAuthState() {
+      try {
+        const token = localStorage.getItem(AUTH_TOKEN_KEY);
+        const email = token ? localStorage.getItem(AUTH_EMAIL_KEY) : null;
+        const userId = token ? localStorage.getItem(AUTH_USER_ID_KEY) : null;
+        if (token && userId) {
+          renderAuthState(email || "用户");
+          await activateProgressAccount(userId, token);
+          return;
+        }
+        if (token) elements.authStatus.textContent = "请重新登录一次，将云端进度关联到当前账号。";
+      } catch {
+        elements.authStatus.textContent = "无法读取登录状态，请检查浏览器的本地存储设置。";
+      }
+      renderAuthState(null);
+      await loadGuestProgress();
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const registering = mode === "register";
+      const label = registering ? "注册" : "登录";
+      elements.authTitle.textContent = label;
+      elements.submitAuth.textContent = label;
+      elements.switchAuth.textContent = registering ? "切换到登录" : "切换到注册";
+      elements.authPassword.autocomplete = registering ? "new-password" : "current-password";
+      elements.authError.textContent = "";
+    }
+
+    async function submitAuthForm(event) {
+      event.preventDefault();
+      if (authRequest) return;
+      elements.authError.textContent = "";
+      const email = elements.authEmail.value.trim();
+      const password = elements.authPassword.value;
+      const controller = new AbortController();
+      authRequest = controller;
+      elements.submitAuth.disabled = true;
+      elements.switchAuth.disabled = true;
+      try {
+        let response;
+        try {
+          response = await fetch(API_BASE_URL + "/api/auth/" + authMode, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+            signal: controller.signal
+          });
+        } catch {
+          if (controller.signal.aborted) return;
+          throw new Error("无法连接账号服务，请检查 Worker 是否运行及跨域设置。");
+        }
+        const result = await response.json().catch(() => null);
+        if (controller.signal.aborted || !elements.authDialog.open) return;
+        if (!response.ok) {
+          throw new Error(typeof result?.error?.message === "string" && result.error.message
+            ? result.error.message : "认证请求失败（" + response.status + "）。");
+        }
+        const token = result?.accessToken;
+        const accountEmail = result?.user?.email;
+        const userId = result?.user?.id;
+        if (typeof token !== "string" || !token.trim() ||
+            typeof accountEmail !== "string" || !accountEmail.trim() ||
+            typeof userId !== "string" || !userId.trim()) {
+          throw new Error("账号服务返回的登录数据格式有误。");
+        }
+        try {
+          // 先保存欢迎语所需的邮箱，token 写入后才切换为登录状态。
+          localStorage.setItem(AUTH_EMAIL_KEY, accountEmail);
+          localStorage.setItem(AUTH_USER_ID_KEY, userId);
+          localStorage.setItem(AUTH_TOKEN_KEY, token);
+        } catch {
+          throw new Error("无法保存登录状态，请检查浏览器的本地存储设置。");
+        }
+        renderAuthState(accountEmail);
+        elements.authDialog.close();
+        elements.logout.focus();
+        await activateProgressAccount(userId, token);
+      } catch (error) {
+        elements.authError.textContent = error.message;
+      } finally {
+        if (authRequest === controller) {
+          authRequest = null;
+          elements.submitAuth.disabled = false;
+          elements.switchAuth.disabled = false;
+        }
+      }
+    }
+
+    function logoutAccount() {
+      try {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_EMAIL_KEY);
+        localStorage.removeItem(AUTH_USER_ID_KEY);
+      } catch {
+        elements.authStatus.textContent = "无法清除登录状态，请检查浏览器的本地存储设置。";
+        return;
+      }
+      location.reload();
+    }
 
     function isChoice(question) {
       return question.type === "single" || question.type === "multiple";
@@ -872,6 +1026,7 @@
 
     function setMode(mode) {
       currentMode = mode;
+      elements.syncReview.hidden = mode === "practice";
       for (const button of modeButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       }
@@ -898,7 +1053,7 @@
     function applyFilters() {
       const subject = elements.subject.value;
       const chapter = elements.chapter.value;
-      const progress = getProgress(subject);
+      const progress = getCachedProgress(subject);
       visibleQuestions = questions.filter(question => {
         if (question.subject !== subject || (chapter && question.chapter !== chapter)) return false;
         return currentMode === "practice" || progress[question.id]?.status === currentMode;
@@ -940,6 +1095,7 @@
 
     function renderQuestion(focusStem = false) {
       const question = visibleQuestions[currentIndex];
+      displayedQuestion = question ?? null;
       currentRemoved = false;
       elements.emptyState.hidden = Boolean(question);
       elements.questionCard.hidden = !question;
@@ -951,7 +1107,7 @@
       phase = "answering";
       pendingAnswer = "";
       elements.questionType.textContent = typeLabels.get(question.type);
-      renderQuestionStatus(getProgress(question.subject)[question.id]);
+      renderQuestionStatus(getCachedProgress(question.subject)[question.id]);
       elements.stem.textContent = question.stem;
       elements.answerArea.replaceChildren();
       elements.answerArea.disabled = false;
@@ -1032,7 +1188,12 @@
 
     function finishAnswer(question, answer, correct) {
       phase = "finished";
-      const entry = recordAnswer(question, answer, correct);
+      const now = new Date();
+      const change = { kind: "answer", subject: question.subject, id: question.id,
+        answer, correct, time: now.getTime(), day: dateKey(now) };
+      const progress = getCachedProgress(question.subject);
+      const entry = applyProgressChange(change, progress[question.id]);
+      progress[question.id] = entry;
       renderQuestionStatus(entry);
       showFeedback(question, correct ? "答对了" : "答错了", correct ? "correct" : "wrong");
       // 状态变更时立即更新练习列表，同时保留当前题的答案和解析。
@@ -1048,54 +1209,73 @@
         elements.retryActions.hidden = false;
       }
       renderStats();
+      void saveAnswerProgress(change);
     }
 
-    // 统一读取科目进度，缓存仅用于当前页面，刷新时从 localStorage 重新读取。
-    function getProgress(subject) {
-      if (!progressBySubject.has(subject)) {
-        try {
-          progressBySubject.set(subject, parseStoredProgress(localStorage.getItem(PROGRESS_PREFIX + subject)));
-        } catch {
-          progressBySubject.set(subject, Object.create(null));
-          elements.storageStatus.textContent = "无法读取本地进度，请检查浏览器存储设置。";
-        }
-      }
+    // 渲染只读内存视图。云端和本地读写由独立的异步函数负责。
+    function getCachedProgress(subject) {
+      if (!progressBySubject.has(subject)) progressBySubject.set(subject, Object.create(null));
       return progressBySubject.get(subject);
     }
 
-    // 两种复习模式共用 status。答错会清零连续答对次数，累计错次会保留。
-    function recordAnswer(question, answer, correct) {
-      const progress = getProgress(question.subject);
-      const previous = progress[question.id];
+    // 按云端最新记录重放作答，用同一套规则计算错题、连对和每日统计。
+    function applyProgressChange(change, previous) {
+      if (change.kind === "snapshot") {
+        return !previous || change.entry.lastTime > previous.lastTime ? change.entry : previous;
+      }
+      if (change.kind === "review") return previous?.status === change.status ? previous : undefined;
+      if (change.kind === "reset") {
+        if (!previous?.attempts || previous.lastTime > change.time) return previous;
+        return { attempts: 0, wrongCount: 0, correctStreak: 0, status: "new",
+          lastAnswer: [], lastTime: change.time, dailyAttempts: {} };
+      }
+      const { answer, correct, time } = change;
       const correctStreak = correct ? (previous?.correctStreak ?? 0) + 1 : 0;
       const needsReview = previous?.status === "wrong" && correctStreak < WRONG_REVIEW_STREAK;
-      const now = new Date();
-      const days = recentDays(now);
-      // 旧进度可以没有 dailyAttempts，按天计数和本次结果一起保存。
+      const day = change.day ?? dateKey(new Date(time));
+      const recent = recentDays();
       const dailyAttempts = {};
-      for (const day of days) {
-        const count = previous?.dailyAttempts?.[day.key];
-        if (count > 0) dailyAttempts[day.key] = count;
+      for (const date of recent) {
+        const count = previous?.dailyAttempts?.[date.key];
+        if (count > 0) dailyAttempts[date.key] = count;
       }
-      const today = days[days.length - 1].key;
-      dailyAttempts[today] = (dailyAttempts[today] ?? 0) + 1;
-      const entry = {
+      if (recent.some(date => date.key === day)) dailyAttempts[day] = (dailyAttempts[day] ?? 0) + 1;
+      return {
         attempts: (previous?.attempts ?? 0) + 1,
         wrongCount: (previous?.wrongCount ?? 0) + (correct ? 0 : 1),
         correctStreak,
         status: correct && !needsReview ? "correct" : "wrong",
         lastAnswer: answer,
-        lastTime: now.getTime(),
+        lastTime: Math.max(time, previous?.lastTime ?? 0),
         dailyAttempts
       };
-      progress[question.id] = entry;
+    }
+
+    async function loadGuestProgress() {
       try {
-        localStorage.setItem(PROGRESS_PREFIX + question.subject, JSON.stringify(progress));
+        for (let index = 0; index < localStorage.length; index++) {
+          const key = localStorage.key(index);
+          if (key?.startsWith(PROGRESS_PREFIX)) {
+            progressBySubject.set(key.slice(PROGRESS_PREFIX.length), parseStoredProgress(localStorage.getItem(key)));
+          }
+        }
+      } catch {
+        elements.storageStatus.textContent = "无法读取本地进度，请检查浏览器存储设置。";
+      }
+    }
+
+    async function saveAnswerProgress(change) {
+      if (progressAccount) {
+        void queueCloudChanges([change], false);
+        return;
+      }
+      // 未登录时继续保存原有的访客进度，登录后使用独立的账号缓存。
+      try {
+        localStorage.setItem(PROGRESS_PREFIX + change.subject, JSON.stringify(getCachedProgress(change.subject)));
         elements.storageStatus.textContent = "";
       } catch {
         elements.storageStatus.textContent = "无法保存本地进度，本次记录仅保留在当前页面。";
       }
-      return entry;
     }
 
     function isObject(value) {
@@ -1106,6 +1286,283 @@
       const progress = JSON.parse(raw ?? "{}");
       if (!isObject(progress)) throw new Error("本地进度格式无效。");
       return Object.assign(Object.create(null), progress);
+    }
+
+    // 离线降级：每个账号分别保存已确认的云端快照、待同步操作和可能已送达的请求。
+    async function activateProgressAccount(userId, token) {
+      const state = {
+        key: CLOUD_CACHE_PREFIX + encodeURIComponent(userId), token, confirmed: new Map(),
+        queue: [], inFlight: null, needsPull: true, task: null, retryTimer: null
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(state.key) ?? "{}");
+        for (const [subject, progress] of Object.entries(saved.confirmed ?? {})) {
+          state.confirmed.set(subject, Object.assign(Object.create(null), progress));
+        }
+        state.queue = Array.isArray(saved.queue) ? saved.queue : [];
+        state.inFlight = saved.inFlight ?? null;
+      } catch {
+        elements.storageStatus.textContent = "无法读取该账号的本地进度缓存。";
+      }
+      progressAccount = state;
+      rebuildAccountProgress(state);
+      refreshProgressViews();
+      void syncProgress();
+    }
+
+    async function cacheAccountProgress(state) {
+      try {
+        localStorage.setItem(state.key, JSON.stringify({
+          confirmed: Object.fromEntries(state.confirmed), queue: state.queue, inFlight: state.inFlight
+        }));
+        elements.storageStatus.textContent = "";
+        return true;
+      } catch {
+        elements.storageStatus.textContent = "浏览器无法保存进度缓存，请保留当前页面并重试。";
+        return false;
+      }
+    }
+
+    function rebuildAccountProgress(state) {
+      progressBySubject.clear();
+      for (const [subject, progress] of state.confirmed) {
+        progressBySubject.set(subject, Object.assign(Object.create(null), progress));
+      }
+      for (const group of state.queue) {
+        for (const change of group.changes) {
+          const progress = getCachedProgress(change.subject);
+          const entry = applyProgressChange(change, progress[change.id]);
+          if (entry) progress[change.id] = entry;
+        }
+      }
+    }
+
+    async function queueCloudChanges(changes, batch) {
+      const state = progressAccount;
+      if (!state) return false;
+      for (let index = 0; index < changes.length; index += CLOUD_BATCH_LIMIT) {
+        state.queue.push({ changes: changes.slice(index, index + CLOUD_BATCH_LIMIT), batch });
+      }
+      await cacheAccountProgress(state);
+      return progressAccount === state && syncProgress();
+    }
+
+    // 网络请求：进度接口统一使用 Bearer token，超时后交由离线队列重试。
+    async function requestCloudProgress(state, method, body) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const headers = { Authorization: "Bearer " + state.token };
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      try {
+        const response = await fetch(API_BASE_URL + "/api/progress", {
+          method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+          cache: "no-store", signal: controller.signal
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          const error = new Error(result?.error?.message || "进度请求失败（" + response.status + "）。");
+          error.status = response.status;
+          error.code = result?.error?.code;
+          throw error;
+        }
+        return result;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    function confirmedProgress(items) {
+      if (!Array.isArray(items)) throw new Error("云端进度响应格式有误。");
+      const result = new Map();
+      for (const { subject, id, version, ...entry } of items) {
+        if (typeof subject !== "string" || !subject || typeof id !== "string" || !id ||
+            !Number.isSafeInteger(version) || version < 1 || !isValidProgressEntry(entry)) {
+          throw new Error("云端进度包含格式无效的记录。");
+        }
+        if (!result.has(subject)) result.set(subject, Object.create(null));
+        result.get(subject)[id] = { ...entry, version };
+      }
+      return result;
+    }
+
+    function prepareCloudRequests(state, changes) {
+      const requests = [];
+      for (const change of changes) {
+        const { subject, id, kind } = change;
+        const previous = state.confirmed.get(subject)?.[id];
+        const entry = applyProgressChange(change, previous);
+        if (!entry || (entry === previous && kind !== "review")) continue;
+        const { version, ...progress } = entry;
+        const mutationId = Array.from(crypto.getRandomValues(new Uint32Array(4)),
+          word => word.toString(16).padStart(8, "0")).join("");
+        requests.push({ mutationId, baseVersion: previous?.version ?? 0, progress: { ...progress, subject, id } });
+      }
+      return requests;
+    }
+
+    async function pushCloudBatch(state) {
+      const { requests, batch } = state.inFlight;
+      const result = await requestCloudProgress(state, "POST", batch ? requests : requests[0]);
+      const results = result?.results;
+      if (!Array.isArray(results) || results.length !== requests.length) {
+        throw new Error("云端未完整确认已上传的进度。");
+      }
+      const acknowledged = new Map(results.map(entry => [entry.mutationId, entry]));
+      const confirmed = requests.map(request => {
+        const { subject, id, ...progress } = request.progress;
+        const result = acknowledged.get(request.mutationId);
+        if (!result || result.subject !== subject || result.id !== id ||
+            !Number.isSafeInteger(result.version) || result.version <= request.baseVersion) {
+          throw new Error("云端返回了无效的进度确认。");
+        }
+        return { subject, id, progress, version: result.version, replayed: result.replayed };
+      });
+      if (confirmed.some(entry => entry.replayed)) {
+        // POST 可能已经成功但响应丢失。重试确认后拉取最终版本，避免重复增加作答次数。
+        const latest = await requestCloudProgress(state, "GET");
+        state.confirmed = confirmedProgress(latest?.items);
+      } else {
+        for (const { subject, id, progress, version } of confirmed) {
+          if (!state.confirmed.has(subject)) state.confirmed.set(subject, Object.create(null));
+          state.confirmed.get(subject)[id] = { ...progress, version };
+        }
+      }
+      state.queue.shift();
+      state.inFlight = null;
+    }
+
+    function syncProgress(pull = false) {
+      const state = progressAccount;
+      if (!state) return Promise.resolve(false);
+      if (pull) state.needsPull = true;
+      if (!state.task) {
+        clearTimeout(state.retryTimer);
+        state.task = runProgressSync(state).finally(() => { state.task = null; });
+      }
+      return state.task;
+    }
+
+    async function pullCloudProgress(state) {
+      const result = await requestCloudProgress(state, "GET");
+      const latest = confirmedProgress(result?.items);
+      // 刷新时仍先读取云端。尚未收到 POST 确认的题先保留原基线，避免重复应用离线作答。
+      for (const { progress: { subject, id } } of state.inFlight?.requests ?? []) {
+        const previous = state.confirmed.get(subject)?.[id];
+        if (!latest.has(subject)) latest.set(subject, Object.create(null));
+        if (previous) latest.get(subject)[id] = previous;
+        else delete latest.get(subject)[id];
+      }
+      state.confirmed = latest;
+    }
+
+    async function runProgressSync(state) {
+      let conflicts = 0;
+      try {
+        while (state === progressAccount && (state.inFlight || state.needsPull || state.queue.length)) {
+          if (state.needsPull) {
+            state.needsPull = false;
+            try {
+              await pullCloudProgress(state);
+            } catch (error) {
+              state.needsPull = true;
+              throw error;
+            }
+          } else if (state.inFlight) {
+            try {
+              await pushCloudBatch(state);
+              conflicts = 0;
+            } catch (error) {
+              if (error.code !== "VERSION_CONFLICT") throw error;
+              state.inFlight = null;
+              state.needsPull = true;
+              await cacheAccountProgress(state);
+              if (++conflicts >= 3) throw error;
+              continue;
+            }
+          } else {
+            const group = state.queue[0];
+            const requests = prepareCloudRequests(state, group.changes);
+            if (!requests.length) {
+              state.queue.shift();
+            } else {
+              // 发送前保存原始请求。超时或刷新后，沿用相同的 mutationId 和请求内容。
+              state.inFlight = { requests, batch: group.batch };
+            }
+            await cacheAccountProgress(state);
+            continue;
+          }
+          await cacheAccountProgress(state);
+          if (state !== progressAccount) return false;
+          rebuildAccountProgress(state);
+          refreshSyncedViews();
+        }
+        if (state !== progressAccount) return false;
+        elements.cloudStatus.textContent = "";
+        return true;
+      } catch (error) {
+        const cached = await cacheAccountProgress(state);
+        if (state !== progressAccount) return false;
+        if (!error.status || error.status >= 500 || error.status === 429) {
+          elements.cloudStatus.textContent = cached
+            ? "网络不可用，进度已暂存本地" : "网络不可用，当前进度仅保留在页面中";
+          state.retryTimer = setTimeout(() => { if (state === progressAccount) void syncProgress(); }, 15000);
+        } else {
+          const message = error.status === 401 ? "登录已过期，请重新登录后同步。" : error.message;
+          elements.cloudStatus.textContent = message + (cached ? "待同步进度已暂存本地。" : "");
+        }
+        return false;
+      }
+    }
+
+    function refreshSyncedViews() {
+      if (!questions.length) return;
+      if (!elements.chapterHome.hidden) {
+        showChapterHome();
+      } else {
+        if (currentMode !== "practice" && !currentRemoved) {
+          const subject = elements.subject.value;
+          const chapter = elements.chapter.value;
+          const progress = getCachedProgress(subject);
+          const eligible = question => question.subject === subject &&
+            (!chapter || question.chapter === chapter) && progress[question.id]?.status === currentMode;
+          const kept = visibleQuestions.filter(eligible);
+          const keptIds = new Set(kept.map(question => question.id));
+          visibleQuestions = kept.concat(questions.filter(question => eligible(question) && !keptIds.has(question.id)));
+          currentIndex = visibleQuestions.indexOf(displayedQuestion);
+          if (currentIndex < 0) {
+            currentIndex = 0;
+            renderQuestion();
+          } else {
+            updateNavigation();
+          }
+        }
+        if (displayedQuestion) {
+          const { subject, id } = displayedQuestion;
+          renderQuestionStatus(getCachedProgress(subject)[id]);
+        }
+        renderStats();
+      }
+      if (!elements.statisticsPage.hidden) renderStatistics();
+    }
+
+    async function syncReviewProgress() {
+      if (!progressAccount) {
+        showProgressMessage("登录后即可同步云端。", true);
+        return;
+      }
+      const changes = [];
+      for (const [subject, progress] of progressBySubject) {
+        for (const [id, entry] of Object.entries(progress)) {
+          if (entry.status === currentMode) changes.push({ kind: "review", subject, id, status: currentMode });
+        }
+      }
+      elements.syncReview.disabled = true;
+      try {
+        const synced = changes.length ? await queueCloudChanges(changes, true) : await syncProgress(true);
+        if (synced) showProgressMessage(changes.length ? "已同步当前练习类型的云端进度。" : "当前没有需要批量上传的记录。");
+      } finally {
+        elements.syncReview.disabled = false;
+      }
     }
 
     function showProgressMessage(message, error = false) {
@@ -1133,20 +1590,14 @@
     function exportProgressBackup() {
       try {
         const subjects = Object.create(null);
-        const subjectNames = new Set(progressBySubject.keys());
-        // 同时备份当前题库以外的科目，以及页面中尚未成功写入的记录。
-        for (let index = 0; index < localStorage.length; index++) {
-          const key = localStorage.key(index);
-          if (key?.startsWith(PROGRESS_PREFIX)) subjectNames.add(key.slice(PROGRESS_PREFIX.length));
-        }
         let total = 0;
-        for (const subject of subjectNames) {
-          const progress = parseStoredProgress(localStorage.getItem(PROGRESS_PREFIX + subject));
-          mergeNewerProgress(progress, progressBySubject.get(subject) ?? {});
-          const count = Object.keys(progress).length;
-          if (!count) continue;
-          subjects[subject] = progress;
-          total += count;
+        // 备份当前账号或访客的可见进度，包含等待同步的作答。
+        for (const [subject, progress] of progressBySubject) {
+          const entries = Object.entries(progress).filter(([, entry]) => entry.attempts > 0)
+            .map(([id, { version, ...entry }]) => [id, entry]);
+          if (!entries.length) continue;
+          subjects[subject] = Object.fromEntries(entries);
+          total += entries.length;
         }
         const backup = { version: BACKUP_VERSION, subjects };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -1201,9 +1652,28 @@
       return backup.subjects;
     }
 
-    function mergeProgressBackup(subjects) {
+    async function mergeProgressBackup(subjects) {
       let added = 0;
       let updated = 0;
+      if (progressAccount) {
+        const updates = [];
+        for (const [subject, progress] of Object.entries(subjects)) {
+          const existing = getCachedProgress(subject);
+          for (const [id, entry] of Object.entries(progress)) {
+            const previous = existing[id];
+            if (previous && entry.lastTime <= previous.lastTime) continue;
+            if (previous) updated++;
+            else added++;
+            updates.push({ kind: "snapshot", subject, id, entry });
+          }
+        }
+        if (updates.length) {
+          const state = progressAccount;
+          void queueCloudChanges(updates, true);
+          rebuildAccountProgress(state);
+        }
+        return { added, updated };
+      }
       const changes = [];
       for (const [subject, incoming] of Object.entries(subjects)) {
         const key = PROGRESS_PREFIX + subject;
@@ -1250,7 +1720,7 @@
       elements.openReset.disabled = true;
       try {
         const subjects = parseProgressBackup(await file.text());
-        const result = mergeProgressBackup(subjects);
+        const result = await mergeProgressBackup(subjects);
         if (result.added || result.updated) refreshProgressViews();
         showProgressMessage("进度已合并。新增 " + result.added + " 条，更新 " + result.updated + " 条。");
       } catch (error) {
@@ -1273,16 +1743,29 @@
       if (!resetSubject) return;
       elements.resetConsent.checked = false;
       elements.confirmReset.disabled = true;
-      elements.resetDescription.textContent = "将清空「" + resetSubject + "」的作答、错题、对题和每日统计。";
+      elements.resetDescription.textContent = "将清空「" + resetSubject + "」的作答、错题、对题和每日统计。" +
+        (progressAccount ? "登录状态下，重置也会同步到当前账号的云端进度。" : "");
       elements.resetDialog.showModal();
     }
 
-    function resetCurrentProgress() {
+    async function resetCurrentProgress() {
       if (!elements.resetDialog.open || !elements.resetConsent.checked || !resetSubject) return;
       const subject = resetSubject;
       try {
-        localStorage.removeItem(PROGRESS_PREFIX + subject);
-        progressBySubject.delete(subject);
+        if (progressAccount) {
+          const time = Date.now();
+          const changes = Object.entries(getCachedProgress(subject))
+            .filter(([, entry]) => entry.attempts > 0)
+            .map(([id]) => ({ kind: "reset", subject, id, time }));
+          if (changes.length) {
+            const state = progressAccount;
+            void queueCloudChanges(changes, true);
+            rebuildAccountProgress(state);
+          }
+        } else {
+          localStorage.removeItem(PROGRESS_PREFIX + subject);
+          progressBySubject.delete(subject);
+        }
         refreshProgressViews();
         showProgressMessage("已重置「" + subject + "」的进度。");
       } catch {
@@ -1299,7 +1782,7 @@
       let wrong = 0;
       let mastered = 0;
       for (const question of questionList) {
-        const entry = getProgress(question.subject)[question.id];
+        const entry = getCachedProgress(question.subject)[question.id];
         if (!entry || entry.attempts <= 0) continue;
         done++;
         attempts += entry.attempts;
@@ -1363,7 +1846,7 @@
     function renderDailyChart() {
       const days = recentDays();
       for (const question of questions) {
-        const counts = getProgress(question.subject)[question.id]?.dailyAttempts;
+        const counts = getCachedProgress(question.subject)[question.id]?.dailyAttempts;
         if (!counts) continue;
         for (const day of days) day.count += counts[day.key] ?? 0;
       }
@@ -1540,7 +2023,32 @@
     elements.confirmReset.addEventListener("click", resetCurrentProgress);
     elements.cancelImport.addEventListener("click", () => elements.importDialog.close());
     elements.importForm.addEventListener("submit", importBank);
-    loadDefaultBank();
+    elements.openAuth.addEventListener("click", () => {
+      elements.authStatus.textContent = "";
+      elements.authForm.reset();
+      setAuthMode("login");
+      elements.authDialog.showModal();
+      elements.authEmail.focus();
+    });
+    elements.switchAuth.addEventListener("click", () => {
+      setAuthMode(authMode === "login" ? "register" : "login");
+      elements.authPassword.focus();
+    });
+    elements.cancelAuth.addEventListener("click", () => {
+      authRequest?.abort();
+      elements.authDialog.close();
+    });
+    elements.authDialog.addEventListener("cancel", () => authRequest?.abort());
+    elements.authDialog.addEventListener("close", () => {
+      if (!elements.authDialog.open) {
+        elements.authPassword.value = "";
+      }
+    });
+    elements.authForm.addEventListener("submit", submitAuthForm);
+    elements.logout.addEventListener("click", logoutAccount);
+    elements.syncReview.addEventListener("click", syncReviewProgress);
+    window.addEventListener("online", () => { if (progressAccount) void syncProgress(true); });
+    void restoreAuthState().then(loadDefaultBank);
   </script>
 </body>
 </html>
