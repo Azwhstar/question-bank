@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>习概题库</title>
+  <script>
+    // 在页面绘制前恢复主题，避免打开时闪过另一种配色。
+    (() => {
+      let theme;
+      try { theme = localStorage.getItem("question_bank_theme"); } catch {}
+      document.documentElement.dataset.theme = theme === "dark" || theme === "light"
+        ? theme : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
@@ -65,7 +74,7 @@
     .chapter-link > span:first-child { font-weight: 700; }
     .chapter-meta { font-size: .85rem; font-weight: 400; }
     .modes { margin-top: .8rem; align-items: center; gap: .35rem .65rem; }
-    .mode-tabs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem;
+    .mode-tabs { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem;
       min-width: min(100%, 19rem); padding: .24rem; background: #e5ece6; border-radius: .85rem; }
     .mode-tabs button { background: transparent; border: 0; min-height: 2.55rem; padding-inline: .25rem; }
     .modes button[aria-pressed="true"] {
@@ -141,6 +150,64 @@
       border-bottom: 1px solid var(--line); }
     .chart-bar { width: min(65%, 2.3rem); background: var(--accent); border-radius: .25rem .25rem 0 0; }
     .chart-note { margin-top: .7rem; font-size: .875rem; }
+    .dashboard { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: .85rem 0 0; gap: .6rem; }
+    .dashboard > div { padding: .75rem .85rem; background: var(--surface, #fff);
+      border: 1px solid var(--line); border-radius: .85rem; }
+    .dashboard dt { font-size: .83rem; }
+    .dashboard dd { font-size: clamp(1.35rem, 4.5vw, 1.9rem); }
+    .review-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin-top: .85rem; }
+    .review-links button { padding-inline: .22rem; font-size: .9rem; color: var(--accent); }
+    .chapter-link progress { width: 100%; height: .42rem; accent-color: var(--accent); margin-top: .35rem;
+      overflow: hidden; border-radius: 1rem; background: var(--track, #dce9df); }
+    .chapter-link progress::-webkit-progress-bar { background: var(--track, #dce9df); }
+    .chapter-link progress::-webkit-progress-value { background: var(--accent); }
+    .chapter-link progress::-moz-progress-bar { background: var(--accent); }
+    .type-breakdown { margin-top: .85rem; color: var(--muted); font-size: .88rem; }
+    .type-breakdown summary { cursor: pointer; }
+    .type-breakdown progress { display: block; width: 100%; accent-color: var(--accent); margin: .15rem 0 .5rem; }
+    .question-actions { display: flex; align-items: center; gap: .45rem; }
+    .star-button { font-size: 1.3rem; line-height: 1; padding: .3rem; min-width: 2.65rem; min-height: 2.65rem; }
+    .star-button[aria-pressed="true"] { color: var(--star, #936000); background: var(--star-bg, #fff3d5); }
+    .review-hint { margin-bottom: .7rem; padding: .55rem .7rem; border-radius: .65rem;
+      background: var(--soft, #e5f1e9); color: var(--accent); font-size: .9rem; }
+    .answer-card-open { position: fixed; z-index: 1; right: max(.85rem, calc((100vw - 56rem) / 2));
+      bottom: max(.85rem, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px #152e2840; }
+    .toast { bottom: calc(max(.85rem, env(safe-area-inset-bottom)) + 3.1rem); }
+    .answer-card { max-height: min(80dvh, 40rem); overflow: auto; }
+    .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .answer-card-key { margin: .5rem 0; color: var(--muted); font-size: .83rem; }
+    .question-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.65rem, 1fr)); gap: .4rem; }
+    .question-grid button { position: relative; min-width: 0; min-height: 2.65rem;
+      padding: .35rem .12rem; font-variant-numeric: tabular-nums; }
+    .question-grid button[data-status="new"] { background: var(--track, #eef1ef); color: var(--muted); }
+    .question-grid button[data-status="correct"] { background: var(--soft, #e5f1e9); color: var(--accent); }
+    .question-grid button[data-status="wrong"] { background: var(--wrong-bg, #faebe5); color: var(--wrong, #8b392a); }
+    .question-grid button[aria-current="true"] { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
+    .grid-star { position: absolute; top: 0; right: .16rem; color: var(--star, #936000); font-size: .7rem; line-height: 1; }
+    :root[data-theme="dark"] {
+      color-scheme: dark; color: #e1ece6; background: #111a16;
+      --accent: #8edbb9; --line: #3e5147; --muted: #afc2b8;
+      --surface: #1b2922; --soft: #223d31; --track: #293830;
+      --wrong: #ffb1a3; --wrong-bg: #442b27; --star: #f4cc6c; --star-bg: #423821;
+    }
+    [data-theme="dark"] :is(article, footer, dialog, select, textarea, .auth-input, button) {
+      background: var(--surface);
+    }
+    [data-theme="dark"] :is(.site-header, .mode-tabs button, .text-button, #logout) { background: transparent; }
+    [data-theme="dark"] :is(.guest-banner, .feedback, .avatar, .type, .question-status[data-status="correct"],
+      .chapter-link, .toolbar:has(.filter:not([hidden])), button:hover:not(:disabled), .option:has(input:checked)) {
+      background: var(--soft); color: var(--accent); border-color: var(--line);
+    }
+    [data-theme="dark"] :is(.mode-tabs, .question-status) { background: var(--track); color: var(--muted); }
+    [data-theme="dark"] :is(.modes button[aria-pressed="true"], button.primary) {
+      background: var(--accent); color: #132a22; border-color: var(--accent);
+    }
+    [data-theme="dark"] :is(.auth-input, .option, .guest-banner strong, #verdict[data-result="correct"]) { color: inherit; }
+    [data-theme="dark"] :is(.danger, #authError, #authStatus, #storageStatus, #answerMessage,
+      #progressMessage[data-error="true"], #verdict[data-result="wrong"]) { color: var(--wrong); }
+    [data-theme="dark"] .question-status[data-status="wrong"] { background: var(--wrong-bg); color: var(--wrong); }
+    [data-theme="dark"] #starQuestion[aria-pressed="true"] { color: var(--star); background: var(--star-bg); }
+    [data-theme="dark"] .chart-bar { background: var(--accent); }
     dialog { width: min(100% - 2rem, 34rem); padding: 1.4rem; color: inherit; }
     dialog::backdrop { background: #14282080; }
     dialog .file, dialog .paste { margin-top: 1rem; }
@@ -155,7 +222,13 @@
       .toolbar { gap: .35rem .55rem; }
       #backToChapters { flex-basis: 100%; text-align: left; }
       .filter { flex: 1 1 0; }
+      .answer-card { margin: auto 0 0; width: 100%; max-width: none; max-height: 75dvh;
+        border-radius: 1.2rem 1.2rem 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+      .answer-card[open] { animation: sheet-in .18s ease-out; }
+      .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+    @keyframes sheet-in { from { transform: translateY(1.5rem); opacity: .5; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .answer-card[open] { animation: none; } }
     @media (max-width: 25rem) {
       .chapter-list { grid-template-columns: 1fr; }
       .guest-banner { padding: .7rem .8rem; }
@@ -168,6 +241,7 @@
       <div class="site-heading">
         <h1>习概题库</h1>
         <div class="account-actions">
+          <button id="toggleTheme" class="icon-button" type="button" aria-label="切换夜间模式">☾</button>
           <button id="openStats" class="icon-button" type="button" aria-label="学习统计" title="学习统计" disabled>
             <span class="stats-icon" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
@@ -193,6 +267,7 @@
           <button type="button" data-mode="practice" aria-pressed="true">练习模式</button>
           <button type="button" data-mode="wrong" aria-pressed="false">错题练习</button>
           <button type="button" data-mode="correct" aria-pressed="false">对题练习</button>
+          <button type="button" data-mode="starred" aria-pressed="false">标星练习</button>
         </div>
         <button id="syncReview" class="text-button" type="button" hidden>同步云端</button>
       </nav>
@@ -206,13 +281,23 @@
     <div id="practiceWorkspace">
     <article id="emptyState"><p>正在读取题库…</p></article>
 
+    <dl id="homeDashboard" class="dashboard" aria-label="题库进度概览" hidden>
+      <div><dt>错题数</dt><dd id="homeWrong">0</dd></div>
+      <div><dt>收藏数</dt><dd id="homeStarred">0</dd></div>
+      <div><dt>已做数</dt><dd id="homeDone">0</dd></div>
+      <div><dt>总剩余数</dt><dd id="homeRemaining">0</dd></div>
+    </dl>
     <section id="chapterHome" aria-label="板块选择" hidden></section>
 
     <article id="questionCard" hidden aria-labelledby="stem">
       <div class="question-meta">
         <p id="questionType" class="type"></p>
-        <p id="questionStatus" class="question-status" aria-live="polite"></p>
+        <div class="question-actions">
+          <p id="questionStatus" class="question-status" aria-live="polite"></p>
+          <button id="starQuestion" class="star-button" type="button" aria-label="收藏本题" aria-pressed="false">☆</button>
+        </div>
       </div>
+      <p id="streakHint" class="review-hint" role="status" hidden></p>
       <h2 id="stem" tabindex="-1"></h2>
       <form id="answerForm">
         <fieldset id="answerArea" class="answer-area" aria-labelledby="stem"></fieldset>
@@ -239,6 +324,7 @@
         <span id="position" class="muted" aria-live="polite"></span>
         <button id="next" type="button">下一题</button>
       </nav>
+      <button id="openAnswerCard" class="answer-card-open primary" type="button" aria-haspopup="dialog">答题卡</button>
     </article>
 
     <footer id="practiceStats" aria-labelledby="statsTitle" hidden>
@@ -297,6 +383,14 @@
     </details>
   </main>
   <div id="guestToast" class="toast" role="status" hidden></div>
+  <dialog id="answerCard" class="answer-card" aria-labelledby="answerCardTitle">
+    <div class="sheet-heading">
+      <h2 id="answerCardTitle">答题卡</h2>
+      <button id="closeAnswerCard" type="button">关闭</button>
+    </div>
+    <p class="answer-card-key">绿色 已掌握 · 红色 错题 · 灰色 未做 · ★ 已收藏</p>
+    <div id="questionGrid" class="question-grid" aria-label="题号"></div>
+  </dialog>
 
   <dialog id="importDialog" aria-labelledby="importTitle">
     <h2 id="importTitle">导入题库</h2>
@@ -861,7 +955,7 @@
       elements.authWelcome.textContent = signedIn ? "欢迎，" + email : "";
       elements.guestBanner.hidden = signedIn;
       elements.guestTools.hidden = signedIn;
-      elements.syncReview.hidden = !signedIn || currentMode === "practice";
+      elements.syncReview.hidden = !signedIn || !isReviewMode();
       if (signedIn) hideGuestToast();
     }
 
@@ -1062,6 +1156,12 @@
     }
 
     function showChapterHome(focus = false) {
+      const overview = calculateStats(questions);
+      elements.homeWrong.textContent = overview.wrong;
+      elements.homeStarred.textContent = overview.starred;
+      elements.homeDone.textContent = overview.done;
+      elements.homeRemaining.textContent = questions.length - overview.done;
+      elements.homeDashboard.hidden = false;
       elements.chapterHome.replaceChildren();
       for (const [subject, chapters] of chaptersBySubject) {
         const group = document.createElement("article");
@@ -1075,6 +1175,15 @@
         randomButton.setAttribute("aria-label", subject + "全部章节随机练习");
         randomButton.addEventListener("click", () => startPractice(subject, "", true));
         heading.append(title, randomButton);
+        const shortcuts = document.createElement("div");
+        shortcuts.className = "review-links";
+        for (const [mode, label] of [["wrong", "错题练习"], ["correct", "对题练习"], ["starred", "标星练习"]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.addEventListener("click", () => startPractice(subject, "", false, mode));
+          shortcuts.append(button);
+        }
         const list = document.createElement("ul");
         list.className = "chapter-list";
         for (const [chapter, chapterQuestions] of chapters) {
@@ -1087,13 +1196,23 @@
           const details = document.createElement("span");
           details.className = "chapter-meta muted";
           const stats = calculateStats(chapterQuestions);
-          details.textContent = chapterQuestions.length + " 题 · 正确率 " + (stats.attempts ? stats.accuracy : "未作答");
-          button.append(name, details);
+          details.textContent = "已完成 " + stats.done + "/" + chapterQuestions.length +
+            " · 剩 " + (chapterQuestions.length - stats.done) + " 题" +
+            (stats.attempts ? " · 正确率 " + stats.accuracy : "");
+          const bar = document.createElement("progress");
+          bar.max = chapterQuestions.length;
+          bar.value = stats.done;
+          bar.setAttribute("aria-hidden", "true");
+          button.append(name, details, bar);
           button.addEventListener("click", () => startPractice(subject, chapter, false));
           row.append(button);
           list.append(row);
         }
-        group.append(heading, list);
+        group.append(heading, shortcuts, list);
+        const chapterLists = [...chapters.values()];
+        const typesMatchChapters = [...chapters].every(([name, items]) =>
+          items.every(question => name === typeLabels.get(question.type) + "题"));
+        if (!typesMatchChapters) group.append(createTypeBreakdown(chapterLists.flat()));
         elements.chapterHome.append(group);
       }
       elements.chapterHome.hidden = false;
@@ -1101,6 +1220,28 @@
       elements.questionCard.hidden = true;
       showPracticeControls(false);
       if (focus) elements.chapterHome.querySelector("button")?.focus();
+    }
+
+    function createTypeBreakdown(subjectQuestions) {
+      const details = document.createElement("details");
+      details.className = "type-breakdown";
+      const summary = document.createElement("summary");
+      summary.textContent = "按题型查看进度";
+      details.append(summary);
+      for (const [type, label] of typeLabels) {
+        const items = subjectQuestions.filter(question => question.type === type);
+        if (!items.length) continue;
+        const completed = calculateStats(items).done;
+        const text = document.createElement("p");
+        text.textContent = label + " · 已完成 " + completed + "/" + items.length +
+          " · 剩 " + (items.length - completed) + " 题";
+        const bar = document.createElement("progress");
+        bar.max = items.length;
+        bar.value = completed;
+        bar.setAttribute("aria-hidden", "true");
+        details.append(text, bar);
+      }
+      return details;
     }
 
     function showPracticeControls(visible) {
@@ -1111,21 +1252,31 @@
 
     function setMode(mode) {
       currentMode = mode;
-      elements.syncReview.hidden = mode === "practice" || elements.logout.hidden;
+      elements.syncReview.hidden = !isReviewMode() || elements.logout.hidden;
       for (const button of modeButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       }
     }
 
-    function startPractice(subject, chapter, shuffle) {
+    function isReviewMode() {
+      return currentMode === "wrong" || currentMode === "correct";
+    }
+
+    function matchesMode(entry) {
+      if (currentMode === "starred") return entry?.isStarred === true;
+      return currentMode === "practice" || entry?.status === currentMode;
+    }
+
+    function startPractice(subject, chapter, shuffle, mode = "practice") {
       elements.chapterHome.hidden = true;
+      elements.homeDashboard.hidden = true;
       showPracticeControls(true);
-      setMode("practice");
+      setMode(mode);
       randomOrder = shuffle;
       elements.subject.value = subject;
       updateChapters(chapter);
       applyFilters();
-      elements.stem.focus();
+      if (!elements.questionCard.hidden) elements.stem.focus();
     }
 
     function updateChapters(chapter = "") {
@@ -1141,7 +1292,7 @@
       const progress = getCachedProgress(subject);
       visibleQuestions = questions.filter(question => {
         if (question.subject !== subject || (chapter && question.chapter !== chapter)) return false;
-        return currentMode === "practice" || progress[question.id]?.status === currentMode;
+        return matchesMode(progress[question.id]);
       });
       // 进入一轮练习时洗牌一次，上一题和下一题沿同一顺序移动。
       if (randomOrder) {
@@ -1163,6 +1314,9 @@
       if (currentMode === "correct") {
         return chapter ? "本章暂无对题，可切换章节或返回练习模式。" : "对题本是空的，去练习吧！";
       }
+      if (currentMode === "starred") {
+        return chapter ? "本章还没有收藏题，可切换章节查看。" : "还没有收藏题。练习时点一下题卡右上角的星标即可收藏。";
+      }
       return "当前科目和章节暂无题目。";
     }
 
@@ -1176,6 +1330,14 @@
       }
       elements.questionStatus.dataset.status = entry?.status ?? "new";
       elements.questionStatus.textContent = label;
+      const starred = entry?.isStarred === true;
+      elements.starQuestion.textContent = starred ? "★" : "☆";
+      elements.starQuestion.setAttribute("aria-pressed", String(starred));
+      elements.starQuestion.setAttribute("aria-label", starred ? "取消收藏本题" : "收藏本题");
+      const nearMastery = currentMode === "wrong" && entry?.status === "wrong" &&
+        entry.correctStreak > 0 && WRONG_REVIEW_STREAK - entry.correctStreak === 1;
+      elements.streakHint.hidden = !nearMastery;
+      elements.streakHint.textContent = nearMastery ? "再答对 1 次即可移出错题本啦！" : "";
     }
 
     function renderQuestion(focusStem = false) {
@@ -1282,7 +1444,7 @@
       renderQuestionStatus(entry);
       showFeedback(question, correct ? "答对了" : "答错了", correct ? "correct" : "wrong");
       // 状态变更时立即更新练习列表，同时保留当前题的答案和解析。
-      if (currentMode !== "practice" && entry.status !== currentMode) {
+      if (isReviewMode() && !matchesMode(entry)) {
         visibleQuestions.splice(currentIndex, 1);
         currentRemoved = true;
         const movedMessage = currentMode === "wrong" ? "本题已移出错题本。" : "本题已移入错题本。";
@@ -1294,7 +1456,7 @@
         elements.retryActions.hidden = false;
       }
       renderStats();
-      void saveAnswerProgress(change).then(showGuestToast);
+      void saveProgressChange(change).then(showGuestToast);
     }
 
     // 渲染只读内存视图。云端和本地读写由独立的异步函数负责。
@@ -1303,16 +1465,25 @@
       return progressBySubject.get(subject);
     }
 
-    // 按云端最新记录重放作答，用同一套规则计算错题、连对和每日统计。
+    function blankProgress(time = 0) {
+      return { attempts: 0, wrongCount: 0, correctStreak: 0, status: "new",
+        lastAnswer: [], lastTime: time, dailyAttempts: {} };
+    }
+
+    // 按云端最新记录重放作答和收藏，两个状态互相独立。
     function applyProgressChange(change, previous) {
+      if (change.kind === "star") {
+        return { ...(previous ?? blankProgress()), isStarred: change.isStarred };
+      }
       if (change.kind === "snapshot") {
-        return !previous || change.entry.lastTime > previous.lastTime ? change.entry : previous;
+        return !previous || change.entry.lastTime > previous.lastTime
+          ? { ...change.entry, isStarred: previous?.isStarred ?? change.entry.isStarred ?? false }
+          : previous;
       }
       if (change.kind === "review") return previous?.status === change.status ? previous : undefined;
       if (change.kind === "reset") {
         if (!previous?.attempts || previous.lastTime > change.time) return previous;
-        return { attempts: 0, wrongCount: 0, correctStreak: 0, status: "new",
-          lastAnswer: [], lastTime: change.time, dailyAttempts: {} };
+        return { ...blankProgress(change.time), isStarred: previous.isStarred === true };
       }
       const { answer, correct, time } = change;
       const correctStreak = correct ? (previous?.correctStreak ?? 0) + 1 : 0;
@@ -1332,7 +1503,8 @@
         status: correct && !needsReview ? "correct" : "wrong",
         lastAnswer: answer,
         lastTime: Math.max(time, previous?.lastTime ?? 0),
-        dailyAttempts
+        dailyAttempts,
+        isStarred: previous?.isStarred === true
       };
     }
 
@@ -1349,7 +1521,7 @@
       }
     }
 
-    async function saveAnswerProgress(change) {
+    async function saveProgressChange(change) {
       if (progressAccount) {
         void queueCloudChanges([change], false);
         return;
@@ -1360,6 +1532,23 @@
         elements.storageStatus.textContent = "";
       } catch {
         elements.storageStatus.textContent = "无法保存本地进度，本次记录仅保留在当前页面。";
+      }
+    }
+
+    function toggleQuestionStar() {
+      const question = displayedQuestion;
+      if (!question) return;
+      const { subject, id } = question;
+      const progress = getCachedProgress(subject);
+      const change = { kind: "star", subject, id, isStarred: progress[id]?.isStarred !== true };
+      const entry = applyProgressChange(change, progress[id]);
+      progress[id] = entry;
+      renderQuestionStatus(entry);
+      void saveProgressChange(change);
+      if (currentMode === "starred" && !change.isStarred && !currentRemoved) {
+        visibleQuestions.splice(currentIndex, 1);
+        currentIndex = Math.min(currentIndex, Math.max(0, visibleQuestions.length - 1));
+        renderQuestion(true);
       }
     }
 
@@ -1433,13 +1622,13 @@
     }
 
     // 网络请求：进度接口统一使用 Bearer token，超时后交由离线队列重试。
-    async function requestCloudProgress(state, method, body) {
+    async function requestCloudProgress(state, method, body, path = "/api/progress") {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       const headers = { Authorization: "Bearer " + state.token };
       if (body !== undefined) headers["Content-Type"] = "application/json";
       try {
-        const response = await fetch(API_BASE_URL + "/api/progress", {
+        const response = await fetch(API_BASE_URL + path, {
           method, headers, body: body === undefined ? undefined : JSON.stringify(body),
           cache: "no-store", signal: controller.signal
         });
@@ -1477,7 +1666,7 @@
         const previous = state.confirmed.get(subject)?.[id];
         const entry = applyProgressChange(change, previous);
         if (!entry || (entry === previous && kind !== "review")) continue;
-        const { version, ...progress } = entry;
+        const { version, isStarred, ...progress } = entry;
         const mutationId = Array.from(crypto.getRandomValues(new Uint32Array(4)),
           word => word.toString(16).padStart(8, "0")).join("");
         requests.push({ mutationId, baseVersion: previous?.version ?? 0, progress: { ...progress, subject, id } });
@@ -1509,7 +1698,8 @@
       } else {
         for (const { subject, id, progress, version } of confirmed) {
           if (!state.confirmed.has(subject)) state.confirmed.set(subject, Object.create(null));
-          state.confirmed.get(subject)[id] = { ...progress, version };
+          const known = state.confirmed.get(subject);
+          known[id] = { ...progress, version, isStarred: known[id]?.isStarred === true };
         }
       }
       state.queue.shift();
@@ -1540,6 +1730,26 @@
       state.confirmed = latest;
     }
 
+    async function pushStarChange(state, change) {
+      const { subject, id, isStarred } = change;
+      try {
+        const result = await requestCloudProgress(state, "PUT", { subject, id, isStarred }, "/api/progress/star");
+        if (result?.subject !== subject || result.id !== id || result.isStarred !== isStarred ||
+            !Number.isSafeInteger(result.version) || result.version < 1) {
+          throw new Error("云端返回了无效的收藏确认。");
+        }
+      } catch (error) {
+        if (![400, 404, 405].includes(error.status)) throw error;
+        // 无法接受该收藏时撤销乐观状态，继续同步排队中的作答。
+        state.queue.shift();
+        showProgressMessage(error.status === 400 ? error.message : "云端收藏接口尚未上线，作答同步可以继续。", true);
+        return;
+      }
+      // 首次收藏也会建立版本 1，拉取完整进度后再处理后续作答。
+      await pullCloudProgress(state);
+      state.queue.shift();
+    }
+
     async function runProgressSync(state) {
       let conflicts = 0;
       try {
@@ -1564,6 +1774,8 @@
               if (++conflicts >= 3) throw error;
               continue;
             }
+          } else if (state.queue[0]?.changes[0]?.kind === "star") {
+            await pushStarChange(state, state.queue[0].changes[0]);
           } else {
             const group = state.queue[0];
             const requests = prepareCloudRequests(state, group.changes);
@@ -1609,7 +1821,7 @@
           const chapter = elements.chapter.value;
           const progress = getCachedProgress(subject);
           const eligible = question => question.subject === subject &&
-            (!chapter || question.chapter === chapter) && progress[question.id]?.status === currentMode;
+            (!chapter || question.chapter === chapter) && matchesMode(progress[question.id]);
           const kept = visibleQuestions.filter(eligible);
           const keptIds = new Set(kept.map(question => question.id));
           visibleQuestions = kept.concat(questions.filter(question => eligible(question) && !keptIds.has(question.id)));
@@ -1627,6 +1839,7 @@
         }
         renderStats();
       }
+      if (elements.answerCard.open) renderAnswerGrid(true);
       if (!elements.statisticsPage.hidden) renderStatistics();
     }
 
@@ -1678,7 +1891,7 @@
         let total = 0;
         // 备份当前账号或访客的可见进度，包含等待同步的作答。
         for (const [subject, progress] of progressBySubject) {
-          const entries = Object.entries(progress).filter(([, entry]) => entry.attempts > 0)
+          const entries = Object.entries(progress).filter(([, entry]) => entry.attempts > 0 || entry.isStarred === true)
             .map(([id, { version, ...entry }]) => [id, entry]);
           if (!entries.length) continue;
           subjects[subject] = Object.fromEntries(entries);
@@ -1702,6 +1915,7 @@
 
     function isValidProgressEntry(entry) {
       if (!isObject(entry)) return false;
+      if (entry.isStarred !== undefined && typeof entry.isStarred !== "boolean") return false;
       const counters = [entry.attempts, entry.wrongCount, entry.correctStreak, entry.lastTime];
       if (counters.some(value => !Number.isSafeInteger(value) || value < 0) ||
           entry.wrongCount > entry.attempts ||
@@ -1848,8 +2062,17 @@
             rebuildAccountProgress(state);
           }
         } else {
-          localStorage.removeItem(PROGRESS_PREFIX + subject);
-          progressBySubject.delete(subject);
+          const starred = Object.entries(getCachedProgress(subject))
+            .filter(([, entry]) => entry.isStarred === true)
+            .map(([id]) => [id, { ...blankProgress(), isStarred: true }]);
+          if (starred.length) {
+            const retained = Object.assign(Object.create(null), Object.fromEntries(starred));
+            localStorage.setItem(PROGRESS_PREFIX + subject, JSON.stringify(retained));
+            progressBySubject.set(subject, retained);
+          } else {
+            localStorage.removeItem(PROGRESS_PREFIX + subject);
+            progressBySubject.delete(subject);
+          }
         }
         refreshProgressViews();
         showProgressMessage("已重置「" + subject + "」的进度。");
@@ -1866,8 +2089,10 @@
       let correctAttempts = 0;
       let wrong = 0;
       let mastered = 0;
+      let starred = 0;
       for (const question of questionList) {
         const entry = getCachedProgress(question.subject)[question.id];
+        if (entry?.isStarred === true) starred++;
         if (!entry || entry.attempts <= 0) continue;
         done++;
         attempts += entry.attempts;
@@ -1876,7 +2101,7 @@
         if (entry.status === "correct") mastered++;
       }
       const accuracy = attempts ? Math.round(correctAttempts / attempts * 100) + "%" : "—";
-      return { done, attempts, accuracy, wrong, mastered };
+      return { done, attempts, accuracy, wrong, mastered, starred };
     }
 
     function renderStats() {
@@ -1999,6 +2224,56 @@
       renderQuestion(true);
     }
 
+    function renderAnswerGrid(restoreFocus = false) {
+      const grid = elements.questionGrid;
+      const focusedId = restoreFocus ? document.activeElement?.dataset?.questionId : null;
+      const cells = document.createDocumentFragment();
+      let nextFocus;
+      visibleQuestions.forEach((question, index) => {
+        const entry = getCachedProgress(question.subject)[question.id];
+        const status = entry?.status ?? "new";
+        const statusLabel = status === "correct" ? "已掌握" : status === "wrong" ? "错题" : "未做";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = index + 1;
+        button.dataset.status = status;
+        button.dataset.questionId = question.id;
+        if (!currentRemoved && question === displayedQuestion) button.setAttribute("aria-current", "true");
+        button.setAttribute("aria-label", "第 " + (index + 1) + " 题，" + statusLabel +
+          (entry?.isStarred === true ? "，已收藏" : ""));
+        if (entry?.isStarred === true) {
+          const star = document.createElement("span");
+          star.className = "grid-star";
+          star.textContent = "★";
+          star.setAttribute("aria-hidden", "true");
+          button.append(star);
+        }
+        button.addEventListener("click", () => {
+          const target = visibleQuestions.indexOf(question);
+          if (target < 0) return;
+          elements.answerCard.close();
+          if (currentRemoved || question !== displayedQuestion) {
+            currentIndex = target;
+            renderQuestion(true);
+          } else {
+            elements.stem.focus();
+          }
+        });
+        if (question.id === focusedId) nextFocus = button;
+        cells.append(button);
+      });
+      grid.replaceChildren(cells);
+      if (focusedId) (nextFocus ?? elements.closeAnswerCard).focus();
+    }
+
+    function updateThemeButton() {
+      const dark = document.documentElement.dataset.theme === "dark";
+      elements.toggleTheme.textContent = dark ? "☀" : "☾";
+      const label = dark ? "切换到浅色模式" : "切换到夜间模式";
+      elements.toggleTheme.setAttribute("aria-label", label);
+      elements.toggleTheme.title = label;
+    }
+
     async function importBank(event) {
       event.preventDefault();
       if (elements.confirmImport.disabled) return;
@@ -2062,6 +2337,22 @@
       });
     }
     elements.backToChapters.addEventListener("click", () => showChapterHome(true));
+    elements.starQuestion.addEventListener("click", toggleQuestionStar);
+    elements.toggleTheme.addEventListener("click", () => {
+      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem("question_bank_theme", theme); } catch {}
+      updateThemeButton();
+    });
+    elements.openAnswerCard.addEventListener("click", () => {
+      if (!visibleQuestions.length) return;
+      renderAnswerGrid();
+      elements.answerCard.showModal();
+      const current = elements.questionGrid.querySelector('[aria-current="true"]');
+      (current ?? elements.closeAnswerCard).focus();
+    });
+    elements.closeAnswerCard.addEventListener("click", () => elements.answerCard.close());
+    updateThemeButton();
     elements.openStats.addEventListener("click", () => {
       renderStatistics();
       setStatisticsView(true);
