@@ -445,6 +445,7 @@
       <input id="authEmail" class="auth-input" name="email" type="email" autocomplete="username" required>
       <label class="auth-field" for="authPassword">密码</label>
       <input id="authPassword" class="auth-input" name="password" type="password" autocomplete="current-password" required>
+      <p id="authPasswordHint" class="muted chart-note" hidden>最少 6 位字符</p>
       <p id="authError" role="alert"></p>
       <div class="actions">
         <button id="submitAuth" class="primary" type="submit">登录</button>
@@ -925,6 +926,7 @@
 
     // 部署 Worker 后，只需在这里修改 API 地址。
     const API_BASE_URL = "";
+    const MIN_REGISTRATION_PASSWORD_LENGTH = 6;
     const AUTH_TOKEN_KEY = "question_bank_token";
     const AUTH_EMAIL_KEY = "question_bank_email";
     const AUTH_USER_ID_KEY = "question_bank_user_id";
@@ -1013,6 +1015,14 @@
       elements.submitAuth.textContent = label;
       elements.switchAuth.textContent = registering ? "切换到登录" : "切换到注册";
       elements.authPassword.autocomplete = registering ? "new-password" : "current-password";
+      elements.authPasswordHint.hidden = !registering;
+      if (registering) {
+        elements.authPassword.minLength = MIN_REGISTRATION_PASSWORD_LENGTH;
+        elements.authPassword.setAttribute("aria-describedby", "authPasswordHint");
+      } else {
+        elements.authPassword.removeAttribute("minlength");
+        elements.authPassword.removeAttribute("aria-describedby");
+      }
       elements.authError.textContent = "";
     }
 
@@ -1022,6 +1032,11 @@
       elements.authError.textContent = "";
       const email = elements.authEmail.value.trim();
       const password = elements.authPassword.value;
+      if (authMode === "register" && Array.from(password).length < MIN_REGISTRATION_PASSWORD_LENGTH) {
+        elements.authError.textContent = "密码长度不能少于 6 位";
+        elements.authPassword.focus();
+        return;
+      }
       const controller = new AbortController();
       authRequest = controller;
       elements.submitAuth.disabled = true;
