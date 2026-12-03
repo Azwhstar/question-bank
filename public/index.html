@@ -173,17 +173,6 @@
     .answer-card-open { position: fixed; z-index: 1; right: max(.85rem, calc((100vw - 56rem) / 2));
       bottom: max(.85rem, env(safe-area-inset-bottom)); box-shadow: 0 4px 14px #152e2840; }
     .toast { bottom: calc(max(.85rem, env(safe-area-inset-bottom)) + 3.1rem); }
-    .answer-card { max-height: min(80dvh, 40rem); overflow: auto; }
-    .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-    .answer-card-key { margin: .5rem 0; color: var(--muted); font-size: .83rem; }
-    .question-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.65rem, 1fr)); gap: .4rem; }
-    .question-grid button { position: relative; min-width: 0; min-height: 2.65rem;
-      padding: .35rem .12rem; font-variant-numeric: tabular-nums; }
-    .question-grid button[data-status="new"] { background: var(--track, #eef1ef); color: var(--muted); }
-    .question-grid button[data-status="correct"] { background: var(--soft, #e5f1e9); color: var(--accent); }
-    .question-grid button[data-status="wrong"] { background: var(--wrong-bg, #faebe5); color: var(--wrong, #8b392a); }
-    .question-grid button[aria-current="true"] { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
-    .grid-star { position: absolute; top: 0; right: .16rem; color: var(--star, #936000); font-size: .7rem; line-height: 1; }
     :root[data-theme="dark"] {
       color-scheme: dark; color: #e1ece6; background: #111a16;
       --accent: #8edbb9; --line: #3e5147; --muted: #afc2b8;
@@ -208,6 +197,31 @@
     [data-theme="dark"] .question-status[data-status="wrong"] { background: var(--wrong-bg); color: var(--wrong); }
     [data-theme="dark"] #starQuestion[aria-pressed="true"] { color: var(--star); background: var(--star-bg); }
     [data-theme="dark"] .chart-bar { background: var(--accent); }
+
+    /* 答题卡使用固定的高对比色，夜间模式下也保持白色弹窗。 */
+    #answerCard { color-scheme: light; background: #fff; color: #111827;
+      border-color: #e5e7eb; max-height: min(80dvh, 40rem); overflow: auto; }
+    .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    #answerCard .sheet-heading button { background: #fff; color: #374151; border-color: #e5e7eb; }
+    .answer-card-key { margin: .5rem 0; color: #374151; font-size: .83rem; }
+    .question-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.65rem, 1fr)); gap: .5rem; }
+    #answerCard .question-grid button { position: relative; min-width: 0; min-height: 2.65rem;
+      padding: .35rem .12rem; border: 1px solid #e5e7eb; border-radius: .55rem;
+      background: #fff; color: #374151; font-variant-numeric: tabular-nums; font-weight: 650; }
+    #answerCard .question-grid button[data-status="correct"] {
+      background: #2563eb; border-color: #2563eb; color: #fff;
+    }
+    #answerCard .question-grid button[data-status="wrong"] {
+      background: #dc2626; border-color: #dc2626; color: #fff;
+    }
+    #answerCard .question-grid button[aria-current="true"] {
+      border-color: #111827; box-shadow: inset 0 0 0 1px #111827;
+    }
+    #answerCard .question-grid button:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+    #answerCard .question-grid button:hover { filter: brightness(.94); }
+    .grid-star { position: absolute; top: -.18rem; right: -.16rem; display: grid; place-items: center;
+      width: 1rem; height: 1rem; border-radius: 50%; background: #111827; color: #fbbf24;
+      font-size: .7rem; line-height: 1; }
     dialog { width: min(100% - 2rem, 34rem); padding: 1.4rem; color: inherit; }
     dialog::backdrop { background: #14282080; }
     dialog .file, dialog .paste { margin-top: 1rem; }
@@ -388,7 +402,7 @@
       <h2 id="answerCardTitle">答题卡</h2>
       <button id="closeAnswerCard" type="button">关闭</button>
     </div>
-    <p class="answer-card-key">绿色 已掌握 · 红色 错题 · 灰色 未做 · ★ 已收藏</p>
+    <p class="answer-card-key">⬜ 未做 · 🟦 掌握 · 🟥 错题 · ⭐ 已收藏</p>
     <div id="questionGrid" class="question-grid" aria-label="题号"></div>
   </dialog>
 
