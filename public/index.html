@@ -3,49 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>本地题库</title>
+  <title>习概题库</title>
   <style>
     :root {
       color-scheme: light;
       font: 16px/1.6 "Microsoft YaHei", "PingFang SC", sans-serif;
-      color: #20312d;
-      background: #f3f6f1;
-      --accent: #205f4c;
-      --line: #ccd9d0;
-      --muted: #51655b;
+      color: #1e302b;
+      background: #f4f6f2;
+      --accent: #17624e;
+      --line: #d9e2db;
+      --muted: #53645c;
     }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    main { width: min(100% - 2rem, 52rem); margin: 3rem auto; }
+    main { width: min(100% - 3rem, 56rem); margin: 2rem auto 4rem; }
     header, article, footer { padding: 1.5rem 1.75rem; }
     header, article, footer, dialog {
       background: #fff;
       border: 1px solid var(--line);
-      border-radius: 1rem;
+      border-radius: 1.2rem;
     }
     article, footer { margin-top: 1rem; }
     h1, h2, p { margin: 0; }
-    h1 { font-size: 1.85rem; }
+    h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); letter-spacing: -.04em; }
     h2 { font-size: 1.25rem; }
     h2, .preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .site-heading, .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
-    .site-heading { justify-content: space-between; }
-    .account-actions { justify-content: flex-end; margin-inline-start: auto; min-width: 0; }
-    #authWelcome { overflow-wrap: anywhere; }
+    .site-header { background: transparent; border: 0; padding: 0; }
+    .site-heading, .account-actions { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+    .site-heading { justify-content: space-between; padding: 0 .15rem .9rem; border-bottom: 1px solid var(--line); }
+    .account-actions { justify-content: flex-end; }
+    .site-heading h1 { flex-shrink: 0; }
+    .avatar { flex: 0 0 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 50%;
+      background: #dcece2; color: var(--accent); font-weight: 700; }
+    #authWelcome { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+    #logout, #openAuth { white-space: nowrap; }
+    #logout { background: transparent; border-color: transparent; color: var(--muted); }
+    .icon-button { display: grid; place-items: center; width: 2.65rem; min-height: 2.65rem; padding: .5rem; }
+    .stats-icon { display: flex; gap: 3px; align-items: end; height: 1rem; color: var(--accent); }
+    .stats-icon i { width: 3px; background: currentColor; border-radius: 2px; }
+    .stats-icon i:nth-child(1) { height: 45%; }
+    .stats-icon i:nth-child(2) { height: 75%; }
+    .stats-icon i:nth-child(3) { height: 100%; }
+    .guest-banner { display: flex; align-items: center; justify-content: space-between; gap: .7rem 1rem;
+      flex-wrap: wrap; margin-top: .85rem; padding: .85rem 1rem; background: #e5f1e9;
+      border: 1px solid #cee3d5; border-radius: .85rem; font-size: .9rem; }
+    .guest-banner p { flex: 1 1 22rem; }
+    .guest-banner strong { color: #1b5544; }
+    .text-button { padding-inline: .35rem; background: transparent; border-color: transparent;
+      color: var(--accent); font-weight: 650; white-space: nowrap; }
     .toolbar, .actions, .navigation, .modes { display: flex; flex-wrap: wrap; gap: .65rem; }
-    .toolbar { align-items: end; margin-top: 1rem; }
+    .toolbar { align-items: end; margin-top: .9rem; }
+    .toolbar:has(.filter:not([hidden])) { padding: .55rem .7rem; border-radius: .85rem; background: #edf2ec; }
+    .toolbar:has(> #backToChapters[hidden]):has(> #subjectFilter[hidden]) { display: none; }
     .subject-heading { display: flex; flex-wrap: wrap; justify-content: space-between;
       align-items: center; gap: .6rem; }
-    .chapter-list { display: grid; gap: .5rem; list-style: none; margin: .9rem 0 0; padding: 0; }
-    .chapter-link { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between;
-      width: 100%; text-align: left; }
-    .chapter-meta { font-size: .875rem; }
-    .modes { margin-top: 1rem; padding-bottom: .85rem; border-bottom: 1px solid var(--line); }
+    .chapter-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .65rem; list-style: none; margin: 1rem 0 0; padding: 0; }
+    .chapter-link { display: grid; gap: .15rem; align-content: center;
+      width: 100%; height: 100%; min-height: 5rem; padding: .8rem 1rem; text-align: left;
+      background: #f7faf7; border-radius: .85rem; overflow-wrap: anywhere; }
+    .chapter-link > span:first-child { font-weight: 700; }
+    .chapter-meta { font-size: .85rem; font-weight: 400; }
+    .modes { margin-top: .8rem; align-items: center; gap: .35rem .65rem; }
+    .mode-tabs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem;
+      min-width: min(100%, 19rem); padding: .24rem; background: #e5ece6; border-radius: .85rem; }
+    .mode-tabs button { background: transparent; border: 0; min-height: 2.55rem; padding-inline: .25rem; }
     .modes button[aria-pressed="true"] {
-      background: #e6f2ea; border-color: var(--accent); color: #205643; font-weight: 700;
+      background: #fff; color: var(--accent); font-weight: 700; box-shadow: 0 1px 5px #233c2e18;
     }
-    .filter { flex: 1 1 10rem; min-width: 0; }
+    button[aria-pressed="true"]:hover:not(:disabled) { background: #fff; }
+    .filter { flex: 1 1 8rem; min-width: 0; font-size: .9rem; }
     .filter > span, dialog label { display: block; margin-bottom: .2rem; }
+    .filter > span { color: var(--muted); font-size: .8rem; }
     select, textarea, button, .auth-input {
       font: inherit;
       color: inherit;
@@ -65,6 +94,15 @@
     #storageStatus, #importStatus, #answerMessage { color: #9c3b2b; }
     #authStatus, #authError { color: #9c3b2b; margin-top: .55rem; }
     #cloudStatus { color: var(--muted); font-size: .9rem; margin-top: .55rem; }
+    #loadStatus { font-size: .82rem; }
+    .guest-tools { margin-top: 1rem; color: var(--muted); font-size: .82rem; }
+    .guest-tools summary { width: fit-content; cursor: pointer; padding: .3rem .15rem; }
+    .guest-tools .actions { margin-top: .25rem; }
+    .guest-tools:not([open]) .actions { display: none; }
+    .toast { position: fixed; z-index: 2; bottom: max(1rem, env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem);
+      padding: .7rem 1rem; border-radius: .8rem; background: #233e34; color: #fff;
+      font-size: .9rem; box-shadow: 0 8px 28px #142a2440; pointer-events: none; }
     .auth-field { display: block; margin-top: .85rem; }
     #progressMessage[data-error="true"], .danger { color: #9c3b2b; }
     .reset-consent { display: flex; align-items: baseline; gap: .5rem; margin-top: 1rem; }
@@ -80,6 +118,7 @@
     .option { display: flex; align-items: flex-start; gap: .65rem; padding: .55rem .7rem;
       margin-bottom: .5rem; border: 1px solid var(--line); border-radius: .55rem; }
     .option input { margin: .34rem 0 0; accent-color: var(--accent); }
+    .option:has(input:checked) { border-color: var(--accent); background: #edf6ef; }
     .feedback { padding: .85rem 1rem; border-radius: .55rem; background: #f0f5f1; }
     .feedback p + p { margin-top: .35rem; }
     #verdict { font-weight: 700; }
@@ -108,40 +147,56 @@
     input[type="file"] { max-width: 100%; font: inherit; }
     [hidden] { display: none !important; }
     @media (max-width: 35rem) {
-      main { margin: 1rem auto; }
-      header, article, footer { padding: 1rem; }
+      main { width: calc(100% - 1.5rem); margin: .85rem auto 3rem; }
+      article, footer { padding: 1rem; }
+      #authWelcome { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+      .site-heading, .account-actions { gap: .35rem; }
+      #logout { font-size: .85rem; padding-inline: .3rem; }
+      .toolbar { gap: .35rem .55rem; }
+      #backToChapters { flex-basis: 100%; text-align: left; }
+      .filter { flex: 1 1 0; }
+    }
+    @media (max-width: 25rem) {
+      .chapter-list { grid-template-columns: 1fr; }
+      .guest-banner { padding: .7rem .8rem; }
     }
   </style>
 </head>
 <body>
   <main>
-    <header>
+    <header class="site-header">
       <div class="site-heading">
-        <h1>本地题库</h1>
+        <h1>习概题库</h1>
         <div class="account-actions">
-          <button id="openAuth" type="button">登录/注册</button>
+          <button id="openStats" class="icon-button" type="button" aria-label="学习统计" title="学习统计" disabled>
+            <span class="stats-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+          <button id="closeStats" class="text-button" type="button" hidden><span aria-hidden="true">←</span> 返回</button>
+          <button id="openAuth" class="primary" type="button">登录/注册</button>
+          <span id="authAvatar" class="avatar" aria-hidden="true" hidden></span>
           <span id="authWelcome" hidden></span>
           <button id="logout" type="button" hidden>退出登录</button>
         </div>
       </div>
       <p id="authStatus" role="alert"></p>
-      <nav id="modeBar" class="modes" aria-label="练习模式" hidden>
-        <button type="button" data-mode="practice" aria-pressed="true">练习模式</button>
-        <button type="button" data-mode="wrong" aria-pressed="false">错题练习</button>
-        <button type="button" data-mode="correct" aria-pressed="false">对题练习</button>
-        <button id="syncReview" type="button" hidden>同步云端</button>
-      </nav>
+      <aside id="guestBanner" class="guest-banner" hidden>
+        <p><strong>当前为本地模式</strong>，进度仅保存在本设备。登录后可跨设备自动同步，防止进度丢失。</p>
+        <button id="bannerLogin" class="text-button" type="button">立即登录 <span aria-hidden="true">→</span></button>
+      </aside>
       <div class="toolbar">
-        <button id="backToChapters" type="button" hidden>返回板块</button>
+        <button id="backToChapters" class="text-button" type="button" aria-label="返回板块" hidden><span aria-hidden="true">←</span> 返回</button>
         <label id="subjectFilter" class="filter" hidden><span>科目</span><select id="subject"></select></label>
         <label id="chapterFilter" class="filter" hidden><span>章节</span><select id="chapter"></select></label>
-        <button id="openStats" type="button" disabled>学习统计</button>
-        <button id="closeStats" type="button" hidden>返回</button>
-        <button id="openImport" type="button">导入题库</button>
-        <button id="exportProgress" type="button">导出进度</button>
-        <button id="openProgressFile" type="button">导入进度</button>
-        <input id="progressFile" type="file" accept=".json,application/json" aria-label="选择进度备份文件" hidden>
       </div>
+      <nav id="modeBar" class="modes" aria-label="练习模式" hidden>
+        <div class="mode-tabs">
+          <button type="button" data-mode="practice" aria-pressed="true">练习模式</button>
+          <button type="button" data-mode="wrong" aria-pressed="false">错题练习</button>
+          <button type="button" data-mode="correct" aria-pressed="false">对题练习</button>
+        </div>
+        <button id="syncReview" class="text-button" type="button" hidden>同步云端</button>
+      </nav>
+      <button id="openImport" type="button" hidden>导入题库</button>
       <p id="loadStatus" class="muted" role="status"></p>
       <p id="storageStatus" role="alert"></p>
       <p id="cloudStatus" role="status"></p>
@@ -232,7 +287,16 @@
         <p class="muted chart-note">含今天，重复作答按次数计。每日记录从学习统计功能启用后开始累计。</p>
       </article>
     </section>
+    <details id="guestTools" class="guest-tools" hidden>
+      <summary>本地进度备份</summary>
+      <div class="actions">
+        <button id="exportProgress" type="button">导出进度</button>
+        <button id="openProgressFile" type="button">导入进度</button>
+        <input id="progressFile" type="file" accept=".json,application/json" aria-label="选择进度备份文件" hidden>
+      </div>
+    </details>
   </main>
+  <div id="guestToast" class="toast" role="status" hidden></div>
 
   <dialog id="importDialog" aria-labelledby="importTitle">
     <h2 id="importTitle">导入题库</h2>
@@ -785,13 +849,34 @@
     let resetSubject = "";
     let authMode = "login";
     let authRequest = null;
+    let guestToastTimer;
 
     function renderAuthState(email) {
       const signedIn = email !== null;
       elements.openAuth.hidden = signedIn;
       elements.authWelcome.hidden = !signedIn;
+      elements.authAvatar.hidden = !signedIn;
+      elements.authAvatar.textContent = signedIn ? email.slice(0, 1).toUpperCase() : "";
       elements.logout.hidden = !signedIn;
       elements.authWelcome.textContent = signedIn ? "欢迎，" + email : "";
+      elements.guestBanner.hidden = signedIn;
+      elements.guestTools.hidden = signedIn;
+      elements.syncReview.hidden = !signedIn || currentMode === "practice";
+      if (signedIn) hideGuestToast();
+    }
+
+    function hideGuestToast() {
+      clearTimeout(guestToastTimer);
+      elements.guestToast.hidden = true;
+      elements.guestToast.textContent = "";
+    }
+
+    function showGuestToast() {
+      if (elements.guestBanner.hidden || elements.storageStatus.textContent) return;
+      clearTimeout(guestToastTimer);
+      elements.guestToast.hidden = false;
+      elements.guestToast.textContent = "进度已存本地，登录可永久保存到云端哦";
+      guestToastTimer = setTimeout(hideGuestToast, 4000);
     }
 
     async function restoreAuthState() {
@@ -1026,7 +1111,7 @@
 
     function setMode(mode) {
       currentMode = mode;
-      elements.syncReview.hidden = mode === "practice";
+      elements.syncReview.hidden = mode === "practice" || elements.logout.hidden;
       for (const button of modeButtons) {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       }
@@ -1209,7 +1294,7 @@
         elements.retryActions.hidden = false;
       }
       renderStats();
-      void saveAnswerProgress(change);
+      void saveAnswerProgress(change).then(showGuestToast);
     }
 
     // 渲染只读内存视图。云端和本地读写由独立的异步函数负责。
@@ -1962,7 +2047,7 @@
           sourceLabel = "（内嵌题库）";
         } catch {
           elements.emptyState.firstElementChild.textContent =
-            "未能自动读取题库。请使用「导入题库」选择文件或粘贴 JSON。";
+            "暂时无法读取题库，请刷新页面或联系站点管理员。";
           return;
         }
       }
@@ -2030,6 +2115,7 @@
       elements.authDialog.showModal();
       elements.authEmail.focus();
     });
+    elements.bannerLogin.addEventListener("click", () => elements.openAuth.click());
     elements.switchAuth.addEventListener("click", () => {
       setAuthMode(authMode === "login" ? "register" : "login");
       elements.authPassword.focus();
