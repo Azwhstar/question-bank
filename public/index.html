@@ -44,9 +44,10 @@
       --star-neutral: #778399;
       --star-gold: #fbbf24;
       --star-selected: #47321a;
-      --cover: rgb(242 244 255 / .78);
-      --cover-hover: rgb(230 235 255 / .88);
-      --radius-card: 1.15rem;
+      --answer-correct-bg: #e4eeff;
+      --answer-correct-text: #224782;
+      --answer-correct-border: #9eb9ed;
+      --radius-card: 1.3rem;
       --radius-control: .75rem;
       --radius-pill: 999px;
       --gutter: clamp(1rem, 4vw, 2rem);
@@ -83,8 +84,9 @@
       --error-text: #ffb9c5;
       --error-bg: #422a37;
       --star-neutral: #a4afc3;
-      --cover: rgb(31 35 55 / .78);
-      --cover-hover: rgb(40 45 73 / .88);
+      --answer-correct-bg: #243550;
+      --answer-correct-text: #c1d8ff;
+      --answer-correct-border: #627fb3;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -110,7 +112,7 @@
       border: 1px solid transparent; border-radius: var(--radius-card); box-shadow: var(--shadow-card);
       transition: background-color .3s, color .3s, box-shadow .2s;
     }
-    article, footer { margin-top: 1rem; padding: clamp(1.15rem, 3.8vw, 1.85rem); }
+    article, footer { margin-top: clamp(.9rem, 2vw, 1.3rem); padding: clamp(1.15rem, 3.8vw, 1.85rem); }
     :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
     #stem, #statisticsTitle { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top) + 1rem); }
     .muted { color: var(--text-muted); }
@@ -217,8 +219,10 @@
     .type-breakdown summary { cursor: pointer; }
     .type-breakdown progress { margin-bottom: .65rem; }
     .toolbar { align-items: end; margin-top: .9rem; }
-    .toolbar:has(.filter:not([hidden])) { padding: .65rem .75rem; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--shadow-card); }
-    .toolbar:has(> #backToChapters[hidden]):has(> #subjectFilter[hidden]) { display: none; }
+    .practice-back { margin-top: .8rem; min-height: 2.75rem; padding-inline: .2rem .6rem; }
+    .toolbar:has(.filter:not([hidden])) { margin-top: .35rem; padding: .65rem .75rem;
+      border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--shadow-card); }
+    .toolbar:has(> #subjectFilter[hidden]) { display: none; }
     .filter { flex: 1 1 8rem; min-width: 0; font-size: .88rem; }
     .filter > span, dialog label { display: block; margin: 0 0 .25rem .15rem; }
     .filter > span { color: var(--text-muted); font-size: .76rem; }
@@ -233,7 +237,9 @@
     }
 
     /* 题目、作答与背题 */
-    #questionCard { box-shadow: var(--shadow-card); }
+    #questionCard { box-shadow: 0 8px 30px rgb(22 29 59 / .065), var(--shadow-card); }
+    .bank-position { margin-bottom: .75rem; color: var(--accent-color); font-size: .92rem;
+      font-weight: 760; font-variant-numeric: tabular-nums; }
     #stem { color: var(--text-primary); font-size: clamp(1.16rem, 3.6vw, 1.5rem); line-height: 1.55; }
     .question-meta, .question-actions { display: flex; align-items: center; gap: .5rem; }
     .question-meta { justify-content: space-between; margin-bottom: .8rem; }
@@ -253,6 +259,7 @@
       background: var(--success-bg); color: var(--success-text); font-size: .875rem; }
     fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
     .answer-area, .actions, .feedback { margin-top: 1rem; }
+    #answerMessage:not(:empty) { margin-top: .75rem; color: var(--error-text); font-size: .925rem; }
     .option { display: flex; align-items: flex-start; gap: .65rem; min-height: 3rem;
       padding: .68rem .85rem; margin-bottom: .48rem; border: 1px solid transparent;
       border-radius: .85rem; background: var(--surface-soft); color: var(--text-secondary); cursor: pointer;
@@ -260,21 +267,22 @@
     .option input { flex: 0 0 auto; margin: .34rem 0 0; accent-color: var(--accent-color); }
     .option:has(input:not(:disabled)):hover { background: var(--surface-hover); }
     .option:has(input:checked) { border-color: var(--accent-stroke); background: var(--accent-tint); color: var(--text-primary); }
+    .option[data-feedback] > .preserve { flex: 1; }
+    .option[data-feedback="wrong"] { background: var(--error-bg); color: var(--error-text); border-color: currentColor; }
+    .option[data-feedback="correct"] { background: var(--answer-correct-bg); color: var(--answer-correct-text);
+      border-color: var(--answer-correct-border); }
+    .option-feedback { flex: 0 0 auto; align-self: center; font-size: .75rem; font-weight: 720; }
     .feedback { padding: .9rem 1rem; border-radius: .9rem; background: var(--surface-soft); }
     .feedback p + p { margin-top: .45rem; }
     #verdict { font-weight: 750; }
     #verdict[data-result="correct"] { color: var(--success-text); }
     #verdict[data-result="wrong"] { color: var(--error-text); }
     main[data-mode="memorize"] :is(.question-actions, #practiceStats, #guestTools) { display: none; }
-    .recall-shell { position: relative; margin-top: 1rem; }
-    .recall-content[inert] { max-height: clamp(8rem, 34vh, 15rem); overflow: hidden; filter: blur(7px); user-select: none; }
-    .recall-reveal { position: absolute; inset: 0; display: grid; place-items: center; width: 100%;
-      background: var(--cover); color: var(--accent-color); border-radius: .9rem; font-weight: 720; }
-    #recallReveal:hover:not(:disabled) { background: var(--cover-hover); }
+    .recall-shell { margin-top: 1rem; }
     .recall-options { display: grid; gap: .46rem; margin: 0; padding: 0; list-style: none; }
     .recall-options li { display: flex; align-items: flex-start; gap: .55rem; padding: .7rem .85rem;
       background: var(--surface-soft); border: 1px solid transparent; border-radius: .85rem; }
-    .recall-content:not([inert]) .recall-correct { background: var(--success-bg); color: var(--success-text); font-weight: 650; }
+    .recall-options .recall-correct { background: var(--success-bg); color: var(--success-text); font-weight: 650; }
     .recall-reference { margin: 0; padding: .95rem 1rem; border-inline-start: .22rem solid var(--border-color);
       border-radius: .65rem; background: var(--surface-soft); line-height: 1.8; }
     .recall-analysis { margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: .8rem; }
@@ -291,19 +299,26 @@
     .answer-card-open:hover:not(:disabled) { background: var(--track); }
     #position { color: var(--text-secondary); font-size: .75rem; white-space: nowrap; }
     #answerCard {
-      color-scheme: light; background: #fafbff; color: #272f42; max-height: min(80dvh, 40rem);
-      overflow: auto; overscroll-behavior: contain; box-shadow: var(--shadow-float);
+      position: fixed; inset: 0 0 0 auto; margin: 0;
+      width: min(28rem, 90vw); max-width: none; height: 100%; height: 100dvh; max-height: none;
+      padding: 0; color-scheme: light; background: #fff; color: #272f42;
+      border-radius: var(--radius-card) 0 0 var(--radius-card);
+      overflow: hidden; box-shadow: var(--shadow-float);
     }
+    #answerCard[open] { display: flex; flex-direction: column; animation: drawer-in .23s ease-out; }
     body:has(#answerCard[open]) { overflow: hidden; }
     #answerCard h2 { color: #1b2236; }
     #answerCard::backdrop { background: rgb(18 23 43 / .46); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+    .drawer-header { padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .7rem 1rem; }
+    .drawer-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      padding: .3rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) 1rem; }
     .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
     #answerCard .sheet-heading button { background: #edf0f8; color: #34405a; border-radius: var(--radius-pill); }
-    .answer-card-key { margin: .55rem 0 .85rem; color: #55617a; font-size: .82rem; }
-    .question-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.7rem, 1fr)); gap: .5rem; }
+    .answer-card-key { margin-top: .55rem; color: #55617a; font-size: .82rem; }
+    .question-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
     #answerCard .question-grid button { position: relative; min-width: 0; min-height: 2.75rem; padding: .32rem .1rem;
       background: #fff; color: #34405a; border: 1px solid #dce1ee; border-radius: .7rem;
-      font-variant-numeric: tabular-nums; font-weight: 700; }
+      aspect-ratio: 1; font-variant-numeric: tabular-nums; font-weight: 700; }
     #answerCard .question-grid button[data-status="correct"] { background: #e3edfa; color: #234a86; border-color: #dbe7f9; }
     #answerCard .question-grid button[data-status="wrong"] { background: #fae6ea; color: #8f2e43; border-color: #f2dce5; }
     #answerCard .question-grid button[data-status="memorize"] { background: #eef0f4; color: #3b455a; border-color: #e3e7ef; }
@@ -354,27 +369,25 @@
       :root { --header-height: 4rem; }
       main { padding-top: calc(var(--header-height) + env(safe-area-inset-top) + .85rem); }
       main:has(#practiceWorkspace:not([hidden]) #questionCard:not([hidden])) {
-        padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+        padding-bottom: calc(7rem + env(safe-area-inset-bottom));
       }
       .navigation {
-        position: fixed; z-index: 2; left: 50%; bottom: max(.6rem, env(safe-area-inset-bottom));
-        transform: translateX(-50%); width: min(calc(100% - 1.4rem), 31rem);
-        margin: 0; padding: .42rem; gap: .32rem; background: var(--glass);
-        border: 1px solid var(--glass-edge); border-radius: 1.15rem; box-shadow: var(--shadow-float);
+        position: fixed; z-index: 2; inset: auto 0 0;
+        margin: 0; padding: .5rem max(var(--gutter), env(safe-area-inset-right))
+          calc(.5rem + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+        gap: .4rem; background: var(--glass);
+        border: 1px solid var(--glass-edge); border-radius: 1.1rem 1.1rem 0 0; box-shadow: var(--shadow-float);
         backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
       }
-      .navigation button { padding-inline: .2rem; }
+      .navigation button { min-height: 3rem; padding-inline: .2rem; }
+      #stem { font-size: clamp(1.22rem, 4.9vw, 1.48rem); }
+      .option { min-height: 3.45rem; padding: .82rem .7rem; font-size: 1.05rem; }
+      .option input { width: 1.15rem; height: 1.15rem; }
       main:has(#practiceWorkspace:not([hidden]) #questionCard:not([hidden])) + .toast {
         bottom: calc(4.65rem + env(safe-area-inset-bottom));
       }
-      #answerCard {
-        margin: auto 0 0; width: 100%; max-width: none; max-height: 75dvh; border-radius: 1.25rem 1.25rem 0 0;
-        padding: .95rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
-          max(1rem, env(safe-area-inset-left));
-      }
-      #answerCard[open] { animation: sheet-in .2s ease-out; }
       #answerCard .question-grid {
-        grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 26rem); margin-inline: auto; align-items: start;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
       }
       #answerCard .question-grid button { display: grid; place-items: center; width: 100%;
         min-height: 0; aspect-ratio: 1; padding: 0; line-height: 1; }
@@ -386,7 +399,6 @@
       .icon-button { flex-basis: 2.05rem; width: 2.05rem; min-height: 2.05rem; }
       .avatar { flex-basis: 1.9rem; }
       #logout, #openAuth { font-size: .82rem; padding-inline: .4rem; }
-      #backToChapters { flex-basis: 100%; text-align: left; }
       .filter { flex: 1 1 0; }
       .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .mode-tabs button, .review-links button { font-size: .79rem; }
@@ -396,7 +408,7 @@
       .guest-banner { padding: .72rem .8rem; }
       #position { font-size: .72rem; }
     }
-    @keyframes sheet-in { from { transform: translateY(1.5rem); opacity: .55; } to { transform: none; opacity: 1; } }
+    @keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
@@ -413,8 +425,6 @@
       --halo: rgb(99 102 241 / .1);
       --glass: rgb(248 249 252 / .78);
       --glass-edge: rgb(255 255 255 / .9);
-      --cover: rgb(255 255 255 / .76);
-      --cover-hover: rgb(255 255 255 / .88);
       --success-text: #047857;
       --success-bg: #ecfdf5;
       --error-text: #be123c;
@@ -440,8 +450,6 @@
       --halo: rgb(99 102 241 / .22);
       --glass: rgb(9 10 15 / .76);
       --glass-edge: rgb(255 255 255 / .06);
-      --cover: rgb(17 19 27 / .78);
-      --cover-hover: rgb(25 29 40 / .9);
       --success-text: #6ee7b7;
       --success-bg: rgb(16 185 129 / .12);
       --error-text: #fda4af;
@@ -498,7 +506,6 @@
           <button id="openStats" class="icon-button" type="button" aria-label="学习统计" title="学习统计" disabled>
             <span class="stats-icon" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
-          <button id="closeStats" class="text-button" type="button" hidden><span aria-hidden="true">←</span> 返回</button>
           <button id="openAuth" class="primary" type="button">登录/注册</button>
           <span id="authAvatar" class="avatar" aria-hidden="true" hidden></span>
           <span id="authWelcome" hidden></span>
@@ -510,8 +517,8 @@
         <p><strong>当前为本地模式</strong>，进度仅保存在本设备。登录后可跨设备自动同步，防止进度丢失。</p>
         <button id="bannerLogin" class="text-button" type="button">立即登录 <span aria-hidden="true">→</span></button>
       </aside>
+      <button id="backToChapters" class="text-button practice-back" type="button" hidden><span aria-hidden="true">←</span> 返回首页</button>
       <div class="toolbar">
-        <button id="backToChapters" class="text-button" type="button" aria-label="返回板块" hidden><span aria-hidden="true">←</span> 返回</button>
         <label id="subjectFilter" class="filter" hidden><span>科目</span><select id="subject"></select></label>
         <label id="chapterFilter" class="filter" hidden><span>章节</span><select id="chapter"></select></label>
       </div>
@@ -544,6 +551,7 @@
     <section id="chapterHome" aria-label="板块选择" hidden></section>
 
     <article id="questionCard" hidden aria-labelledby="stem">
+      <p id="bankPosition" class="bank-position"></p>
       <div class="question-meta">
         <p id="questionType" class="type"></p>
         <div class="question-actions">
@@ -553,17 +561,15 @@
       </div>
       <p id="streakHint" class="review-hint" role="status" hidden></p>
       <h2 id="stem" tabindex="-1"></h2>
-      <form id="answerForm">
+      <form id="answerForm" autocomplete="off">
+        <p id="answerMessage" role="alert"></p>
         <fieldset id="answerArea" class="answer-area" aria-labelledby="stem"></fieldset>
         <div class="actions">
           <button id="submitAnswer" class="primary" type="submit">提交答案</button>
         </div>
-        <p id="answerMessage" role="alert"></p>
       </form>
       <div id="recallPanel" class="recall-shell" hidden>
-        <div id="recallContent" class="recall-content" inert aria-hidden="true" tabindex="-1"></div>
-        <button id="recallReveal" class="recall-reveal" type="button" aria-controls="recallContent"
-          aria-expanded="false">👁️ 点击查看答案</button>
+        <div id="recallContent"></div>
       </div>
       <div id="feedback" class="feedback" hidden>
         <p id="verdict" role="status"></p>
@@ -602,6 +608,7 @@
     </div>
 
     <section id="statisticsPage" aria-labelledby="statisticsTitle" hidden>
+      <button id="closeStats" class="text-button practice-back" type="button" hidden><span aria-hidden="true">←</span> 返回首页</button>
       <article>
         <h2 id="statisticsTitle" tabindex="-1">学习统计</h2>
         <dl class="overview">
@@ -645,13 +652,17 @@
   </main>
   <div id="guestToast" class="toast" role="status" hidden></div>
   <dialog id="answerCard" class="answer-card" aria-labelledby="answerCardTitle">
-    <div class="sheet-heading">
-      <h2 id="answerCardTitle">答题卡</h2>
-      <button id="closeAnswerCard" type="button">关闭</button>
+    <div class="drawer-header">
+      <div class="sheet-heading">
+        <h2 id="answerCardTitle">答题卡</h2>
+        <button id="closeAnswerCard" type="button" autofocus>关闭</button>
+      </div>
+      <p id="answerCardKey" class="answer-card-key">⬜ 未做 · 🟦 掌握 · 🟥 错题 · ⭐ 已收藏</p>
     </div>
-    <p id="answerCardKey" class="answer-card-key">⬜ 未做 · 🟦 掌握 · 🟥 错题 · ⭐ 已收藏</p>
-    <p id="answerCardEmpty" class="answer-card-key" hidden></p>
-    <div id="questionGrid" class="question-grid" aria-label="题号"></div>
+    <div class="drawer-content">
+      <p id="answerCardEmpty" class="answer-card-key" hidden></p>
+      <div id="questionGrid" class="question-grid" aria-label="题号"></div>
+    </div>
   </dialog>
 
   <dialog id="importDialog" aria-labelledby="importTitle">
@@ -1203,7 +1214,8 @@
     let currentIndex = 0;
     let currentRemoved = false;
     let phase = "answering";
-    let pendingAnswer = "";
+    let advanceAfterAssessment = false;
+    let advanceTimer = null;
     let resetSubject = "";
     let authMode = "login";
     let authRequest = null;
@@ -1622,6 +1634,7 @@
     }
 
     function renderQuestion(focusStem = false) {
+      cancelAutoAdvance();
       const question = visibleQuestions[currentIndex];
       displayedQuestion = question ?? null;
       currentRemoved = false;
@@ -1634,7 +1647,10 @@
 
       const memorizing = currentMode === "memorize";
       phase = memorizing ? "memorizing" : "answering";
-      pendingAnswer = "";
+      // 使用板块或科目的原始题序，随机练习和复习筛选不会改变题目的题库位置。
+      const bank = elements.chapter.value ? chaptersBySubject.get(question.subject).get(question.chapter)
+        : questions.filter(item => item.subject === question.subject);
+      elements.bankPosition.textContent = "第 " + (bank.indexOf(question) + 1) + " / " + bank.length + " 题";
       elements.questionType.textContent = typeLabels.get(question.type);
       elements.stem.textContent = question.stem;
       elements.answerForm.hidden = memorizing;
@@ -1665,6 +1681,7 @@
           input.type = question.type === "single" ? "radio" : "checkbox";
           input.name = "choice";
           input.value = option.key;
+          input.autocomplete = "off";
           const text = document.createElement("span");
           text.className = "preserve";
           text.textContent = option.key + "．" + option.text;
@@ -1685,10 +1702,6 @@
 
     function renderRecallQuestion(question) {
       const content = elements.recallContent;
-      content.inert = true;
-      content.setAttribute("aria-hidden", "true");
-      elements.recallReveal.hidden = false;
-      elements.recallReveal.setAttribute("aria-expanded", "false");
       content.replaceChildren();
       if (isChoice(question)) {
         const list = document.createElement("ul");
@@ -1701,7 +1714,6 @@
             check.textContent = "✅";
             check.setAttribute("role", "img");
             check.setAttribute("aria-label", "正确选项");
-            check.hidden = true;
             row.append(check);
           }
           const text = document.createElement("span");
@@ -1731,17 +1743,6 @@
       }
     }
 
-    function revealRecallAnswer() {
-      if (currentMode !== "memorize" || elements.recallReveal.hidden) return;
-      const content = elements.recallContent;
-      content.inert = false;
-      content.removeAttribute("aria-hidden");
-      for (const check of content.querySelectorAll(".recall-correct > [role='img']")) check.hidden = false;
-      elements.recallReveal.setAttribute("aria-expanded", "true");
-      elements.recallReveal.hidden = true;
-      content.focus({ preventScroll: true });
-    }
-
     function showFeedback(question, message, result = "") {
       elements.answerMessage.textContent = "";
       elements.answerArea.disabled = true;
@@ -1750,6 +1751,16 @@
       elements.verdict.dataset.result = result;
       elements.verdict.textContent = message;
       if (isChoice(question)) {
+        for (const input of elements.answerArea.querySelectorAll("input")) {
+          const correctOption = question.answer.includes(input.value);
+          if (!correctOption && !input.checked) continue;
+          const row = input.closest(".option");
+          row.dataset.feedback = correctOption ? "correct" : "wrong";
+          const label = document.createElement("span");
+          label.className = "option-feedback";
+          label.textContent = correctOption ? "正确答案" : "选错";
+          row.append(label);
+        }
         const correctOptions = question.options.filter(option => question.answer.includes(option.key));
         elements.reference.textContent = "正确答案\n" + correctOptions
           .map(option => option.key + "．" + option.text).join("\n");
@@ -1761,12 +1772,10 @@
       elements.selfAssessment.hidden = phase !== "selfAssessment";
     }
 
-    function submitAnswer(event) {
-      event.preventDefault();
+    function submitAnswer() {
       const question = visibleQuestions[currentIndex];
       if (!question || phase !== "answering") return;
       if (!isChoice(question)) {
-        pendingAnswer = elements.answerArea.querySelector("textarea").value.trim();
         phase = "selfAssessment";
         showFeedback(question, "请对照参考答案自评。");
         elements.selfCorrect.focus();
@@ -1775,19 +1784,20 @@
       const selected = Array.from(elements.answerArea.querySelectorAll("input:checked"), input => input.value);
       if (!selected.length) {
         elements.answerMessage.textContent = "请先选择答案。";
+        elements.answerArea.querySelector("input")?.focus();
         return;
       }
       const correct = selected.length === question.answer.length &&
         selected.every(key => question.answer.includes(key));
-      finishAnswer(question, selected, correct);
+      finishAnswer(question, correct);
     }
 
-    function finishAnswer(question, answer, correct) {
+    function finishAnswer(question, correct) {
       if (currentMode === "memorize") return;
       phase = "finished";
       const now = new Date();
       const change = { kind: "answer", subject: question.subject, id: question.id,
-        answer, correct, time: now.getTime(), day: dateKey(now) };
+        correct, time: now.getTime(), day: dateKey(now) };
       const progress = getCachedProgress(question.subject);
       const entry = applyProgressChange(change, progress[question.id]);
       progress[question.id] = entry;
@@ -1820,6 +1830,11 @@
         lastAnswer: [], lastTime: time, dailyAttempts: {} };
     }
 
+    // 兼容进度接口和旧备份，答案字段保留为空，原始输入仅存在于当前题卡。
+    function withoutAnswer(entry) {
+      return { ...entry, lastAnswer: [] };
+    }
+
     // 按云端最新记录重放作答和收藏，两个状态互相独立。
     function applyProgressChange(change, previous) {
       if (change.kind === "star") {
@@ -1827,7 +1842,7 @@
       }
       if (change.kind === "snapshot") {
         return !previous || change.entry.lastTime > previous.lastTime
-          ? { ...change.entry, isStarred: previous?.isStarred ?? change.entry.isStarred ?? false }
+          ? { ...withoutAnswer(change.entry), isStarred: previous?.isStarred ?? change.entry.isStarred ?? false }
           : previous;
       }
       if (change.kind === "review") return previous?.status === change.status ? previous : undefined;
@@ -1835,7 +1850,7 @@
         if (!previous?.attempts || previous.lastTime > change.time) return previous;
         return { ...blankProgress(change.time), isStarred: previous.isStarred === true };
       }
-      const { answer, correct, time } = change;
+      const { correct, time } = change;
       const correctStreak = correct ? (previous?.correctStreak ?? 0) + 1 : 0;
       const needsReview = previous?.status === "wrong" && correctStreak < WRONG_REVIEW_STREAK;
       const day = change.day ?? dateKey(new Date(time));
@@ -1851,7 +1866,7 @@
         wrongCount: (previous?.wrongCount ?? 0) + (correct ? 0 : 1),
         correctStreak,
         status: correct && !needsReview ? "correct" : "wrong",
-        lastAnswer: answer,
+        lastAnswer: [],
         lastTime: Math.max(time, previous?.lastTime ?? 0),
         dailyAttempts,
         isStarred: previous?.isStarred === true
@@ -1863,7 +1878,11 @@
         for (let index = 0; index < localStorage.length; index++) {
           const key = localStorage.key(index);
           if (key?.startsWith(PROGRESS_PREFIX)) {
-            progressBySubject.set(key.slice(PROGRESS_PREFIX.length), parseStoredProgress(localStorage.getItem(key)));
+            const raw = localStorage.getItem(key);
+            const progress = parseStoredProgress(raw);
+            progressBySubject.set(key.slice(PROGRESS_PREFIX.length), progress);
+            const cleaned = JSON.stringify(progress);
+            if (cleaned !== raw) localStorage.setItem(key, cleaned);
           }
         }
       } catch {
@@ -1908,9 +1927,14 @@
     }
 
     function parseStoredProgress(raw) {
-      const progress = JSON.parse(raw ?? "{}");
+      return progressWithoutAnswers(JSON.parse(raw ?? "{}"));
+    }
+
+    function progressWithoutAnswers(progress) {
       if (!isObject(progress)) throw new Error("本地进度格式无效。");
-      return Object.assign(Object.create(null), progress);
+      const cleaned = Object.create(null);
+      for (const [id, entry] of Object.entries(progress)) cleaned[id] = withoutAnswer(entry);
+      return cleaned;
     }
 
     // 离线降级：每个账号分别保存已确认的云端快照、待同步操作和可能已送达的请求。
@@ -1922,9 +1946,14 @@
       try {
         const saved = JSON.parse(localStorage.getItem(state.key) ?? "{}");
         for (const [subject, progress] of Object.entries(saved.confirmed ?? {})) {
-          state.confirmed.set(subject, Object.assign(Object.create(null), progress));
+          state.confirmed.set(subject, progressWithoutAnswers(progress));
         }
-        state.queue = Array.isArray(saved.queue) ? saved.queue : [];
+        state.queue = Array.isArray(saved.queue) ? saved.queue.map(group => ({
+          ...group,
+          changes: group.changes.map(({ answer, ...change }) => change.kind === "snapshot"
+            ? { ...change, entry: withoutAnswer(change.entry) } : change)
+        })) : [];
+        // 已发送过的旧请求必须保留原文，重试时服务端会核对原始请求指纹。
         state.inFlight = saved.inFlight ?? null;
       } catch {
         elements.storageStatus.textContent = "无法读取该账号的本地进度缓存。";
@@ -2005,7 +2034,7 @@
           throw new Error("云端进度包含格式无效的记录。");
         }
         if (!result.has(subject)) result.set(subject, Object.create(null));
-        result.get(subject)[id] = { ...entry, version };
+        result.get(subject)[id] = { ...withoutAnswer(entry), version };
       }
       return result;
     }
@@ -2050,7 +2079,7 @@
         for (const { subject, id, progress, version } of confirmed) {
           if (!state.confirmed.has(subject)) state.confirmed.set(subject, Object.create(null));
           const known = state.confirmed.get(subject);
-          known[id] = { ...progress, version, isStarred: known[id]?.isStarred === true };
+          known[id] = { ...withoutAnswer(progress), version, isStarred: known[id]?.isStarred === true };
         }
       }
       state.queue.shift();
@@ -2087,13 +2116,16 @@
         const result = await requestCloudProgress(state, "PUT", { subject, id, isStarred }, "/api/progress/star");
         if (result?.subject !== subject || result.id !== id || result.isStarred !== isStarred ||
             !Number.isSafeInteger(result.version) || result.version < 1) {
-          throw new Error("云端返回了无效的收藏确认。");
+          const error = new Error("云端返回了无效的收藏确认。");
+          error.starUnavailable = true;
+          throw error;
         }
       } catch (error) {
-        if (![400, 404, 405].includes(error.status)) throw error;
-        // 无法接受该收藏时撤销乐观状态，继续同步排队中的作答。
+        if ([404, 405].includes(error.status)) error.starUnavailable = true;
+        if (error.status !== 400) throw error;
+        // 服务端明确拒绝这条数据时才回滚，临时失败保留收藏等待重试。
         state.queue.shift();
-        showProgressMessage(error.status === 400 ? error.message : "云端收藏接口尚未上线，作答同步可以继续。", true);
+        showProgressMessage(error.message, true);
         return;
       }
       // 首次收藏也会建立版本 1，拉取完整进度后再处理后续作答。
@@ -2103,6 +2135,7 @@
 
     async function runProgressSync(state) {
       let conflicts = 0;
+      let starSyncError;
       try {
         while (state === progressAccount && (state.inFlight || state.needsPull || state.queue.length)) {
           if (state.needsPull) {
@@ -2129,7 +2162,20 @@
               continue;
             }
           } else if (state.queue[0]?.changes[0]?.kind === "star") {
-            await pushStarChange(state, state.queue[0].changes[0]);
+            if (!starSyncError) {
+              try {
+                await pushStarChange(state, state.queue[0].changes[0]);
+              } catch (error) {
+                if (!error.starUnavailable) throw error;
+                starSyncError = error;
+              }
+            }
+            if (starSyncError) {
+              // 收藏排队顺序不变，继续处理排在后面的答题进度。
+              const answerIndex = state.queue.findIndex(group => group.changes[0]?.kind !== "star");
+              if (answerIndex < 0) throw starSyncError;
+              state.queue.unshift(...state.queue.splice(answerIndex, 1));
+            }
           } else {
             const group = state.queue[0];
             const requests = prepareCloudRequests(state, group.changes);
@@ -2153,7 +2199,12 @@
       } catch (error) {
         const cached = await cacheAccountProgress(state);
         if (state !== progressAccount) return false;
-        if (!error.status || error.status >= 500 || error.status === 429) {
+        if (error.starUnavailable) {
+          elements.cloudStatus.textContent = cached
+            ? "收藏暂未同步，已保存在本设备，将自动重试。"
+            : "收藏暂未同步，请保留当前页面，系统将自动重试。";
+          state.retryTimer = setTimeout(() => { if (state === progressAccount) void syncProgress(); }, 15000);
+        } else if (!error.status || error.status >= 500 || error.status === 429) {
           elements.cloudStatus.textContent = cached
             ? "网络不可用，进度已暂存本地" : "网络不可用，当前进度仅保留在页面中";
           state.retryTimer = setTimeout(() => { if (state === progressAccount) void syncProgress(); }, 15000);
@@ -2229,10 +2280,10 @@
       for (const [id, entry] of Object.entries(source)) {
         const current = target[id];
         if (!current) {
-          target[id] = entry;
+          target[id] = withoutAnswer(entry);
           added++;
         } else if (entry.lastTime > current.lastTime) {
-          target[id] = entry;
+          target[id] = withoutAnswer(entry);
           updated++;
         }
       }
@@ -2568,7 +2619,7 @@
         ? "剩余 " + total + " 题"
         : "第 " + (currentIndex + 1) + " / 共 " + total + " 题";
       elements.previous.disabled = navigationTarget(-1) < 0;
-      elements.next.disabled = navigationTarget(1) >= total;
+      elements.next.disabled = advanceTimer !== null || navigationTarget(1) >= total;
       elements.openAnswerCard.disabled = total === 0;
     }
 
@@ -2577,6 +2628,43 @@
       if (target < 0 || target >= visibleQuestions.length) return;
       currentIndex = target;
       renderQuestion(true);
+    }
+
+    function cancelAutoAdvance() {
+      clearTimeout(advanceTimer);
+      advanceTimer = null;
+      advanceAfterAssessment = false;
+    }
+
+    function advanceAfterFeedback() {
+      // 留出短暂的判分反馈，再前进；切换题目或返回首页会取消这次跳转。
+      advanceTimer = setTimeout(() => {
+        advanceTimer = null;
+        moveQuestion(1);
+      }, 600);
+      updateNavigation();
+    }
+
+    function nextQuestion() {
+      if (advanceTimer !== null) return;
+      if (currentMode !== "practice" || phase === "finished") {
+        moveQuestion(1);
+        return;
+      }
+      if (phase === "answering") {
+        submitAnswer();
+        if (phase === "finished") advanceAfterFeedback();
+      }
+      if (phase === "selfAssessment") {
+        advanceAfterAssessment = true;
+        elements.selfCorrect.focus();
+      }
+    }
+
+    function assessAnswer(correct) {
+      if (phase !== "selfAssessment") return;
+      finishAnswer(visibleQuestions[currentIndex], correct);
+      if (advanceAfterAssessment) advanceAfterFeedback();
     }
 
     function renderAnswerGrid(restoreFocus = false) {
@@ -2702,11 +2790,13 @@
         applyFilters();
       });
     }
-    elements.backToChapters.addEventListener("click", () => {
+    function goHome() {
+      cancelAutoAdvance();
       if (currentMode === "memorize") setMode("practice");
+      if (!elements.statisticsPage.hidden) setStatisticsView(false);
       showChapterHome(true);
-    });
-    elements.recallReveal.addEventListener("click", revealRecallAnswer);
+    }
+    elements.backToChapters.addEventListener("click", goHome);
     elements.starQuestion.addEventListener("click", toggleQuestionStar);
     elements.toggleTheme.addEventListener("click", () => {
       const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -2716,22 +2806,35 @@
     });
     elements.openAnswerCard.addEventListener("click", () => {
       if (!visibleQuestions.length) return;
+      if (advanceTimer !== null) {
+        cancelAutoAdvance();
+        updateNavigation();
+      }
       renderAnswerGrid();
       elements.answerCard.showModal();
       const current = elements.questionGrid.querySelector('[aria-current="true"]');
-      (current ?? elements.closeAnswerCard).focus();
+      if (current) {
+        current.focus({ preventScroll: true });
+        current.scrollIntoView({ block: "center", inline: "nearest" });
+      }
     });
     elements.closeAnswerCard.addEventListener("click", () => elements.answerCard.close());
+    elements.answerCard.addEventListener("click", event => {
+      if (event.target !== elements.answerCard) return;
+      const { left, right, top, bottom } = elements.answerCard.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+        elements.answerCard.close();
+      }
+    });
     updateThemeButton();
     elements.openStats.addEventListener("click", () => {
+      cancelAutoAdvance();
+      if (!elements.questionCard.hidden) updateNavigation();
       renderStatistics();
       setStatisticsView(true);
       elements.statisticsTitle.focus();
     });
-    elements.closeStats.addEventListener("click", () => {
-      setStatisticsView(false);
-      elements.openStats.focus();
-    });
+    elements.closeStats.addEventListener("click", goHome);
     elements.subject.addEventListener("change", () => {
       updateChapters();
       applyFilters();
@@ -2743,15 +2846,14 @@
       }
       applyFilters();
     });
-    elements.answerForm.addEventListener("submit", submitAnswer);
-    elements.selfCorrect.addEventListener("click", () => {
-      if (phase === "selfAssessment") finishAnswer(visibleQuestions[currentIndex], pendingAnswer, true);
+    elements.answerForm.addEventListener("submit", event => {
+      event.preventDefault();
+      submitAnswer();
     });
-    elements.selfWrong.addEventListener("click", () => {
-      if (phase === "selfAssessment") finishAnswer(visibleQuestions[currentIndex], pendingAnswer, false);
-    });
+    elements.selfCorrect.addEventListener("click", () => assessAnswer(true));
+    elements.selfWrong.addEventListener("click", () => assessAnswer(false));
     elements.previous.addEventListener("click", () => moveQuestion(-1));
-    elements.next.addEventListener("click", () => moveQuestion(1));
+    elements.next.addEventListener("click", nextQuestion);
     elements.retryQuestion.addEventListener("click", () => renderQuestion(true));
     elements.openImport.addEventListener("click", () => {
       elements.importForm.reset();
@@ -2795,6 +2897,11 @@
     elements.logout.addEventListener("click", logoutAccount);
     elements.syncReview.addEventListener("click", syncReviewProgress);
     window.addEventListener("online", () => { if (progressAccount) void syncProgress(true); });
+    window.addEventListener("pageshow", event => {
+      if (!event.persisted || elements.questionCard.hidden) return;
+      currentIndex = Math.min(currentIndex, Math.max(0, visibleQuestions.length - 1));
+      renderQuestion();
+    });
     void restoreAuthState().then(loadDefaultBank);
   </script>
 </body>
