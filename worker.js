@@ -1,6 +1,6 @@
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
   "Access-Control-Max-Age": "600"
 };
@@ -152,7 +152,7 @@ async function authenticate(request, env, mode) {
     return authResponse(user, key, 200);
   }
 
-  if (Array.from(password).length < 15) throw badRequest("注册密码至少需要 15 个字符");
+  if (Array.from(password).length < 6) throw badRequest("密码长度不能少于 6 位");
   if (await existing.first()) throw new ApiError(409, "EMAIL_IN_USE", "该邮箱已注册");
   const id = crypto.randomUUID();
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -169,11 +169,41 @@ async function readProgress(db, userId) {
   const result = await db.prepare(
     `SELECT question_id AS id, subject, attempts, wrong_count AS wrongCount,
        correct_streak AS correctStreak, status, last_answer_json, last_time AS lastTime,
-       daily_attempts_json, version FROM progress WHERE user_id = ? ORDER BY question_id`
+       daily_attempts_json, version, is_starred FROM progress WHERE user_id = ? ORDER BY question_id`
   ).bind(userId).all();
-  return json({ items: result.results.map(({ last_answer_json, daily_attempts_json, ...entry }) => ({
-    ...entry, lastAnswer: JSON.parse(last_answer_json), dailyAttempts: JSON.parse(daily_attempts_json)
+  return json({ items: result.results.map(({ last_answer_json, daily_attempts_json, is_starred, ...entry }) => ({
+    ...entry,
+    lastAnswer: JSON.parse(last_answer_json),
+    dailyAttempts: JSON.parse(daily_attempts_json),
+    isStarred: Boolean(is_starred)
   })) });
+}
+
+async function writeStar(request, db, userId) {
+  const body = await readJson(request, 8192);
+  const subject = typeof body?.subject === "string" ? body.subject.trim() : "";
+  const id = typeof body?.id === "string" ? body.id.trim() : "";
+  const isStarred = body?.isStarred;
+  if (!subject || subject.length > 128 || !id || id.length > 128 || typeof isStarred !== "boolean") {
+    throw badRequest("收藏参数格式有误");
+  }
+  const row = await db.prepare(
+    `INSERT INTO progress (
+       user_id, question_id, subject, attempts, wrong_count, correct_streak,
+       status, last_answer_json, last_time, daily_attempts_json, version, is_starred
+     ) VALUES (?1, ?2, ?3, 0, 0, 0, 'new', '[]', 0, '{}', 1, ?4)
+     ON CONFLICT(user_id, question_id) DO UPDATE SET
+       is_starred = excluded.is_starred
+     WHERE progress.subject = excluded.subject
+     RETURNING subject, question_id AS id, is_starred, version`
+  ).bind(userId, id, subject, isStarred ? 1 : 0).first();
+  if (!row) throw badRequest("题号已属于其他科目");
+  return json({
+    subject: row.subject,
+    id: row.id,
+    isStarred: Boolean(row.is_starred),
+    version: row.version
+  });
 }
 
 function isObject(value) {
@@ -347,6 +377,11 @@ export default {
         const userId = await userFromToken(request, env);
         if (request.method === "GET") return await readProgress(env.DB, userId);
         return await writeProgress(request, env.DB, userId);
+      }
+      if (pathname === "/api/progress/star") {
+        requireMethod(request, ["PUT"]);
+        const userId = await userFromToken(request, env);
+        return await writeStar(request, env.DB, userId);
       }
       throw new ApiError(404, "NOT_FOUND", "接口不存在");
     } catch (error) {
